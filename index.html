@@ -54,7 +54,7 @@ const B=RAW.trim().split('\n').map(l=>{const[t,p,r,f,d]=l.split('|');return{t,p:
 B.sort((a,b)=>b.d.slice(0,6).localeCompare(a.d.slice(0,6)));
 const by=new Map(B.map(b=>[b.t,b]));
 const slots=(n,m={},u={},yy={})=>Array.from({length:n},(_,i)=>m[i+1]?{...by.get(m[i+1]),no:i+1,...(yy[i+1]&&{v:yy[i+1]})}:{no:i+1,t:u[i+1]||'',blank:1,w:18+hash('w'+i*7)%14});
-const T=[['mine','내가 읽은 책'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스']];
+const T=[['mine','내가 읽은 책'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스'],['munhak','문학동네'],['moonji','문학과지성']];
 let tab='mine',life=false,q='',flat=[],cur=-1;
 let R=150;
 const ht=b=>b.blank?R*.93:R*Math.min(1,Math.max(.74,b.v[2]/225)),w=b=>Math.max(4,Math.round(ht(b)/400*(b.blank?b.w:b.v[1]||13+Math.min(b.p||200,900)/18)*10)/10);
@@ -67,7 +67,7 @@ function note(t){const p=document.createElement('p');p.className='note';p.textCo
 function sum(n,t){$('sum').replaceChildren(Object.assign(document.createElement('b'),{textContent:n}),t)}
 function pub(k){const l=PUB[k].map(t=>by.get(t));return l}
 function draw(){flat=[];cur=-1;$('shelf').replaceChildren();$('tools').hidden=tab!=='mine';
-$('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
+$('tabs').querySelectorAll('button').forEach(b=>{const on=b.dataset.t===tab;b.setAttribute('aria-selected',on);if(on)$('tabs').scrollLeft=b.offsetLeft-$('tabs').offsetLeft-40});
 if(tab==='mine'){const l=B.filter(b=>(!life||b.life)&&b.t.toLowerCase().includes(q.toLowerCase()));sum(l.filter(b=>b.read).length,'권 읽었어요');
 for(const y of[...new Set(l.map(b=>b.y))]){const g=l.filter(b=>b.y===y);group(y+'년',g.filter(b=>b.read).length+'권',g)}
 note(l.length?'예스24에 책등 사진이 없는 책은 표지 색으로 그렸어요. 흐린 책은 다 읽은 날짜가 없는 책이에요.':'찾는 책이 없어요. 다른 제목으로 찾아보세요.')}
@@ -76,6 +76,9 @@ const l=pub('minumsa').filter(b=>!Object.values(MIN).includes(b.t));group('그 �
 note('다른 출판사 책으로 읽었어도 칸을 채워요. 전체 권수(480)는 임시이고, 안 읽은 책 제목은 확인한 번호에만 넣었어요.')}
 if(tab==='changbi'){const n=Object.values(CB),l=pub('changbi').filter(b=>!n.includes(b.t));sum(n.length,'권을 창비시선에 꽂았어요');group('창비시선','1~545번',slots(545,CB,CBU),104);group('그 밖에 읽은 창비 책',l.length+'권',l);note('안 읽은 시집 제목은 확인한 번호에만 넣었어요.')}
 if(tab==='wisdom'){const w=WP.map(t=>by.get(t)),l=pub('wisdom').filter(b=>!WP.includes(b.t));sum(w.filter(b=>b.read).length,'권을 위픽에서 읽었어요');group('위픽','빈칸 수는 임시',[...w,...slots(95).map(b=>({...b,no:0}))],104);group('그 밖에 읽은 위즈덤하우스 책',l.length+'권',l);note('위픽은 번호를 찾지 못해 읽은 책을 앞에 모아 꽂았어요. 흐린 책은 지금 읽는 책이에요.')}
+const poem=(k,name,n,m,u,who)=>{const read=Object.values(m),l=pub(k).filter(b=>!read.includes(b.t));sum(read.length,`권을 ${name}에 꽂았어요`);group(name,`1~${n}번`,slots(n,m,u),104);if(l.length)group(`그 밖에 읽은 ${who} 책`,l.length+'권',l);note('안 읽은 시집 제목은 확인한 번호에만 넣었어요.')};
+if(tab==='munhak')poem('munhak','문학동네시인선',259,MD,MDU,'문학동네');
+if(tab==='moonji')poem('moonji','문학과지성 시인선',635,MJ,MJU,'문학과지성사');
 const f=flat.findIndex(b=>!b.blank);pick(f)}
 function pick(i){$('card').hidden=i<0||!flat[i];if($('card').hidden)return;document.querySelector('.row .on')?.classList.remove('on');cur=i;const b=flat[i];document.querySelector(`[data-i="${i}"]`).classList.add('on');
 const z=$('sp').style;z.width=Math.max(8,112/400*(b.blank?b.w:b.v[1]||30))+'px';z.backgroundColor=b.blank?'var(--blank)':b.v[3];z.backgroundImage=!b.blank&&b.v[1]?`url(${src(b.v[0])})`:'none';const a=document.createElement('b'),s=document.createElement('span'),d=document.createElement('span');a.textContent=(b.no?b.no+'. ':'')+(b.t||'아직 제목이 없는 칸');
