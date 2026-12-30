@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>독서 책꽂이</title>
+<meta name="claude:search" content="읽은 책을 촘촘한 책등으로 꽂아 보여주는 한국어 책꽂이 페이지. 실제 책등 이미지로 채워지고 내가 읽은 책과 출판사별 탭을 오가고, 책등을 누르면 별점과 읽은 날짜가 뜬다. 안 읽은 전집 번호는 회색 빈칸으로 보이는 독서 기록, 책장, bookshelf tracker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191919);--ink:light-dark(#22201e,#eeeae6);--sub:light-dark(#68625d,#aaa39c);--line:light-dark(#ddd8d3,#3b3835);--blank:light-dark(#e6e3df,#322f2d);--pink:light-dark(#b8336a,#ff8db5);--panel:light-dark(#f8ecf0,#2c2226)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Gothic A1","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:1000px;margin:auto;padding:20px 16px 220px}
+h1{font-size:28px;font-weight:800;line-height:1.1;margin:0 0 12px}
+h2{font-size:17px;margin:26px 0 8px;display:flex;justify-content:space-between;gap:12px}h2 span{font-weight:400;font-size:14px;color:var(--sub)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+#tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:none}
+#tabs button{flex:none;min-height:44px;padding:0 12px;background:none;border:0;border-bottom:3px solid transparent;color:var(--sub);cursor:pointer}
+#tabs [aria-selected=true]{color:var(--ink);font-weight:800;border-color:var(--pink)}
+#sum{margin:16px 0 0}#sum b{font-size:30px;font-weight:800;margin-right:4px}
+#tools{display:flex;gap:8px;margin-top:10px}
+#q{flex:1;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:transparent;font-size:16px}
+#life{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
+#life[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:var(--bg);font-weight:600}
+.row{display:flex;align-items:flex-end;gap:1px;height:calc(var(--rh)*1px + 6px);border-bottom:4px solid var(--line);margin-bottom:10px}
+.row button{flex:none;padding:0;border:0;border-radius:1px;cursor:pointer;background:var(--c,var(--blank)) center/100% 100% no-repeat;overflow:hidden}
+.row .bk{box-shadow:inset 0 0 0 .5px #0003}.row button span{display:block;margin:auto;writing-mode:vertical-rl;font-size:11px;line-height:1;white-space:nowrap;max-height:92%;overflow:hidden}
+.row .half{opacity:.4}
+.row .on{outline:2px solid var(--ink);outline-offset:1px;position:relative;z-index:1}
+.note{font-size:14px;color:var(--sub);margin:14px 0}
+#card{position:fixed;inset:auto 0 0;background:var(--panel);border-top:1px solid var(--line)}
+#card>div{max-width:1000px;margin:auto;padding:14px 16px 18px;display:flex;gap:14px;align-items:center}
+#sp{height:112px;border-radius:2px;flex:none;background:center/100% 100% no-repeat;box-shadow:0 0 0 .5px #0004}
+#tx a{color:var(--pink);font-size:14px;display:inline-block;padding:4px 0}
+#tx{flex:1}#tx b{display:block;font-size:18px;line-height:1.3}#tx span{display:block;font-size:14px;color:var(--sub)}
+#card button{width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:var(--bg);cursor:pointer;flex:none}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1>독서 책꽂이</h1>
+<div id="tabs" role="tablist" aria-label="책꽂이 고르기"></div>
+<p id="sum"></p>
+<div id="tools"><input id="q" type="search" placeholder="제목으로 찾기" aria-label="제목으로 찾기"><button id="life" aria-pressed="false">인생책만</button></div>
+<div id="shelf"></div>
+<p class="note">책 정보와 책등 이미지 제공: <a href="https://www.yes24.com" target="_blank" rel="noopener" style="color:inherit">예스24</a></p>
+</main>
+<aside id="card" aria-live="polite"><div><i id="sp"></i><div id="tx"></div><button id="pv" aria-label="이전 책">←</button><button id="nx" aria-label="다음 책">→</button></div></aside>
+<script src="books.js"></script>
+<script>{
+const $=i=>document.getElementById(i);
+// 책등 이미지는 저장하지 않고 예스24에서 직접 불러와요
+const src=i=>`https://image.yes24.com/goods/${i}/SIDE/L`;
+const hash=s=>[...s].reduce((n,c)=>(n*31+c.codePointAt())%99991,7);
+const B=RAW.trim().split('\n').map(l=>{const[t,p,r,f,d]=l.split('|');return{t,p:+p||0,r:+r,life:f==='1',d,read:d.length===6,y:'20'+d.slice(0,2),v:Y[t]||[0,0,205,'#8b8680']}});
+B.sort((a,b)=>b.d.slice(0,6).localeCompare(a.d.slice(0,6)));
+const by=new Map(B.map(b=>[b.t,b]));
+const slots=(n,m={},u={},yy={})=>Array.from({length:n},(_,i)=>m[i+1]?{...by.get(m[i+1]),no:i+1,...(yy[i+1]&&{v:yy[i+1]})}:{no:i+1,t:u[i+1]||'',blank:1,w:18+hash('w'+i*7)%14});
+const T=[['mine','내가 읽은 책'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스']];
+let tab='mine',life=false,q='',flat=[],cur=-1;
+let R=150;
+const ht=b=>b.blank?R*.93:R*Math.min(1,Math.max(.74,b.v[2]/225)),w=b=>Math.max(4,Math.round(ht(b)/400*(b.blank?b.w:b.v[1]||13+Math.min(b.p||200,900)/18)*10)/10);
+const fg=c=>{const n=parseInt(c.slice(1),16);return(n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>150?'#222':'#fff'};
+function group(title,side,list,rh=150){R=rh;const W=$('shelf').clientWidth,s=document.createElement('section'),h=document.createElement('h2'),sp=document.createElement('span');h.textContent=title;sp.textContent=side;h.append(sp);s.append(h);let row,x=1e9;
+for(const b of list){if(x+w(b)+1>W){row=document.createElement('div');row.className='row';row.style.setProperty('--rh',R);s.append(row);x=0}
+const e=document.createElement('button');e.style.width=w(b)+'px';e.style.height=ht(b)+'px';if(!b.blank){e.className=b.read?'bk':'bk half';e.style.setProperty('--c',b.v[3]);if(b.v[1])e.style.backgroundImage=`url(${src(b.v[0])})`;else if(w(b)>=8){const l=document.createElement('span');l.textContent=b.t;l.style.color=fg(b.v[3]);e.append(l)}}e.dataset.i=flat.length;e.setAttribute('aria-label',(b.no?b.no+'번 ':'')+(b.t||'빈칸'));flat.push(b);row.append(e);x+=w(b)+1}
+$('shelf').append(s)}
+function note(t){const p=document.createElement('p');p.className='note';p.textContent=t;$('shelf').append(p)}
+function sum(n,t){$('sum').replaceChildren(Object.assign(document.createElement('b'),{textContent:n}),t)}
+function pub(k){const l=PUB[k].map(t=>by.get(t));return l}
+function draw(){flat=[];cur=-1;$('shelf').replaceChildren();$('tools').hidden=tab!=='mine';
+$('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
+if(tab==='mine'){const l=B.filter(b=>(!life||b.life)&&b.t.toLowerCase().includes(q.toLowerCase()));sum(l.filter(b=>b.read).length,'권 읽었어요');
+for(const y of[...new Set(l.map(b=>b.y))]){const g=l.filter(b=>b.y===y);group(y+'년',g.filter(b=>b.read).length+'권',g)}
+note(l.length?'예스24에 책등 사진이 없는 책은 표지 색으로 그렸어요. 흐린 책은 다 읽은 날짜가 없는 책이에요.':'찾는 책이 없어요. 다른 제목으로 찾아보세요.')}
+if(tab==='minumsa'){const n=Object.keys(MIN).length;sum(n,'권을 세계문학전집에 꽂았어요');group('세계문학전집','1~480번',slots(480,MIN,MINU,MINY),104);
+const l=pub('minumsa').filter(b=>!Object.values(MIN).includes(b.t));group('그 밖에 읽은 민음사 책',l.length+'권',l);
+note('다른 출판사 책으로 읽었어도 칸을 채워요. 전체 권수(480)는 임시이고, 안 읽은 책 제목은 확인한 번호에만 넣었어요.')}
+if(tab==='changbi'){const n=Object.values(CB),l=pub('changbi').filter(b=>!n.includes(b.t));sum(n.length,'권을 창비시선에 꽂았어요');group('창비시선','1~545번',slots(545,CB,CBU),104);group('그 밖에 읽은 창비 책',l.length+'권',l);note('안 읽은 시집 제목은 확인한 번호에만 넣었어요.')}
+if(tab==='wisdom'){const w=WP.map(t=>by.get(t)),l=pub('wisdom').filter(b=>!WP.includes(b.t));sum(w.filter(b=>b.read).length,'권을 위픽에서 읽었어요');group('위픽','빈칸 수는 임시',[...w,...slots(95).map(b=>({...b,no:0}))],104);group('그 밖에 읽은 위즈덤하우스 책',l.length+'권',l);note('위픽은 번호를 찾지 못해 읽은 책을 앞에 모아 꽂았어요. 흐린 책은 지금 읽는 책이에요.')}
+const f=flat.findIndex(b=>!b.blank);pick(f)}
+function pick(i){$('card').hidden=i<0||!flat[i];if($('card').hidden)return;document.querySelector('.row .on')?.classList.remove('on');cur=i;const b=flat[i];document.querySelector(`[data-i="${i}"]`).classList.add('on');
+const z=$('sp').style;z.width=Math.max(8,112/400*(b.blank?b.w:b.v[1]||30))+'px';z.backgroundColor=b.blank?'var(--blank)':b.v[3];z.backgroundImage=!b.blank&&b.v[1]?`url(${src(b.v[0])})`:'none';const a=document.createElement('b'),s=document.createElement('span'),d=document.createElement('span');a.textContent=(b.no?b.no+'. ':'')+(b.t||'아직 제목이 없는 칸');
+const f=x=>`20${x.slice(0,2)}.${x.slice(2,4)}.${x.slice(4,6)}`;
+if(b.blank)s.textContent='아직 안 읽은 책';else{s.textContent=[b.r?'★'.repeat(b.r)+'☆'.repeat(5-b.r):'별점 없음',b.life?'인생책':''].filter(Boolean).join(' · ');d.textContent=[b.read?f(b.d)+' 다 읽음':f(b.d)+' 시작',b.p?b.p+'쪽':''].filter(Boolean).join(' · ')}
+$('tx').replaceChildren(a,s,d);if(!b.blank&&b.v[0]){const k=document.createElement('a');k.href='https://www.yes24.com/product/goods/'+b.v[0];k.target='_blank';k.rel='noopener';k.textContent='예스24에서 보기';$('tx').append(k)}}
+for(const[k,n]of T){const b=document.createElement('button');b.role='tab';b.dataset.t=k;b.id='tab-'+k;b.textContent=n;b.onclick=()=>{location.hash=k};$('tabs').append(b)}
+const route=()=>{const h=location.hash.slice(1);tab=T.some(t=>t[0]===h)?h:'mine';draw()};
+addEventListener('hashchange',route);
+$('shelf').onclick=e=>{const b=e.target.closest('[data-i]');if(b)pick(+b.dataset.i)};
+const go=s=>pick((cur+s+flat.length)%flat.length);$('pv').onclick=()=>go(-1);$('nx').onclick=()=>go(1);
+$('q').oninput=e=>{q=e.target.value.trim();draw()};$('life').onclick=()=>{life=!life;$('life').setAttribute('aria-pressed',life);draw()};
+let W0=0;const ro=new ResizeObserver(()=>{const n=$('shelf').clientWidth;if(n!==W0){W0=n;const c=cur;draw();if(c>=0)pick(c)}});route();ro.observe($('shelf'));
+}</script></body></html>
