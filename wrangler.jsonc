@@ -1,0 +1,8 @@
+{
+  // 노션과 예스24를 대신 읽어 주는 서버 (Cloudflare Workers)
+  "name": "bookshelf",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true
+  // 비밀 값 NOTION_TOKEN, YES24_KEY는 Cloudflare 대시보드에만 저장합니다
+}

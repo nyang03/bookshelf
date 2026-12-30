@@ -1,0 +1,108 @@
+// 노션 비밀 키를 공개하지 않고 책꽂이에 독서 기록을 보내 주는 서버
+//   GET /books        노션 도서DB의 책 목록
+//   GET /find?t=제목  목록에 있는 책의 예스24 정보 (상품 번호, 책 높이, 시리즈)
+const BOOKS = 'a2d0d87c-1961-4a64-b293-290661097502';
+const PUBLISHERS = '4382500c-25a5-81cc-a269-000bb3d1af31';
+const ORIGIN = 'https://nyang03.github.io';
+const READ = ['완독', '추천', '재독'];
+const FRESH = 20e3; // 노션을 다시 읽기까지 기다리는 시간
+
+let cache = { at: 0, rows: null, wait: null };
+const found = new Map();
+
+async function query(env, id, props) {
+  const url = new URL(`https://api.notion.com/v1/data_sources/${id}/query`);
+  for (const p of props) url.searchParams.append('filter_properties[]', p);
+  const out = [];
+  let cursor;
+  do {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.NOTION_TOKEN}`, 'Notion-Version': '2026-12-01', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page_size: 100, ...(cursor && { start_cursor: cursor }) }),
+    });
+    if (!r.ok) throw new Error(`notion ${r.status}`);
+    const d = await r.json();
+    out.push(...d.results);
+    cursor = d.has_more ? d.next_cursor : null;
+  } while (cursor);
+  return out;
+}
+
+const text = p => (p?.title || []).map(t => t.plain_text).join('').trim();
+const day = s => (s || '').slice(2, 10).replaceAll('-', '');
+
+export function toBook(page, names) {
+  const p = page.properties, range = p['독서기간']?.date, state = p['책크리스트']?.select?.name;
+  const start = range?.start || p['시작일자']?.date?.start;
+  const end = range?.end || (READ.includes(state) ? start : null);
+  return {
+    t: text(p['도서명']),
+    p: p['페이지']?.number || 0,
+    r: (p['평점']?.select?.name.match(/⭐/g) || []).length,
+    f: p['인생책']?.checkbox ? 1 : 0,
+    d: end ? day(end) : day(start || page.created_time) + 's',
+    pub: (p['출판사']?.relation || []).map(x => names.get(x.id)).filter(Boolean).join('/'),
+  };
+}
+
+async function load(env) {
+  const [pubs, books] = await Promise.all([
+    query(env, PUBLISHERS, ['이름']),
+    query(env, BOOKS, ['도서명', '페이지', '평점', '인생책', '독서기간', '시작일자', '책크리스트', '출판사']),
+  ]);
+  const names = new Map(pubs.map(p => [p.id, text(p.properties['이름'])]));
+  return books.map(b => toBook(b, names)).filter(b => b.t);
+}
+
+function books(env) {
+  if (cache.rows && Date.now() - cache.at < FRESH) return cache.rows;
+  // 동시에 여러 명이 열어도 노션은 한 번만 읽습니다
+  cache.wait ||= load(env)
+    .then(rows => { cache.rows = rows; cache.at = Date.now(); return rows; })
+    .finally(() => { cache.wait = null; });
+  return cache.wait;
+}
+
+const norm = s => s.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+
+async function find(env, book) {
+  const key = `${book.t}|${book.pub}`;
+  if (found.has(key)) return found.get(key);
+  const url = new URL('https://apis.yes24.com/v1/goods/itemList');
+  url.search = new URLSearchParams({ query: book.t.replace(/\(.*?\)/g, '').trim(), category: 'BOOK', pageSize: 30, detail: 'Y' });
+  const r = await fetch(url, { headers: { 'X-Api-Key': env.YES24_KEY } });
+  const d = await r.json();
+  if (!d.success && d.errorCode !== 'SEARCH_001') throw new Error(`yes24 ${d.errorCode}`);
+  const pubs = book.pub.split('/').map(norm).filter(Boolean);
+  const same = x => pubs.some(p => norm(x.publisher).includes(p) || p.includes(norm(x.publisher)));
+  const [x] = (d.data?.items || []).filter(x => norm(x.title) === norm(book.t))
+    .sort((a, b) => same(b) - same(a) || (b.salePoint || 0) - (a.salePoint || 0));
+  const out = x ? { id: x.itemId, h: x.length >= 120 && x.length <= 320 ? x.length : 210, s: (x.series || []).map(s => s.seriesName).join('/') } : { id: 0 };
+  if (found.size > 500) found.clear();
+  found.set(key, out);
+  return out;
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const send = (body, status = 200, age = 0) => new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': ORIGIN, 'Cache-Control': age ? `public, max-age=${age}` : 'no-store' },
+    });
+    if (req.method !== 'GET') return send({ error: 'GET만 받아요' }, 405);
+    try {
+      if (url.pathname === '/books') return send(await books(env));
+      if (url.pathname === '/find') {
+        // 노션에 적힌 책만 찾아 줍니다
+        const book = (await books(env)).find(b => b.t === url.searchParams.get('t'));
+        return book ? send(await find(env, book), 200, 86400) : send({ error: '목록에 없는 책이에요' }, 404);
+      }
+      return send({ error: '없는 주소예요' }, 404);
+    } catch (e) {
+      console.error(e.message);
+      return send({ error: '지금은 기록을 읽지 못해요' }, 502);
+    }
+  },
+};
