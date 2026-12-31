@@ -78,7 +78,7 @@ let B,by;
 const fill=l=>{B=l.sort((a,b)=>b.d.slice(0,6).localeCompare(a.d.slice(0,6)));by=new Map(B.map(b=>[b.t,b]))};
 fill(RAW.trim().split('\n').map(l=>make(...l.split('|').slice(0,5))));
 const slots=(n,m={},u={},yy={})=>Array.from({length:n},(_,i)=>by.has(m[i+1])?{...by.get(m[i+1]),no:i+1,...(yy[i+1]&&{v:yy[i+1]})}:{no:i+1,t:u[i+1]||'',blank:1,w:18+hash('w'+i*7)%14});
-const T=[['mine','내가 읽은 책'],['author','작가별'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스'],['munhak','문학동네'],['moonji','문학과지성']];
+const T=[['mine','내가 읽은 책'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스'],['munhak','문학동네'],['moonji','문학과지성'],['author','작가별']];
 let tab='mine',life=false,q='',flat=[],cur=-1;
 let R=150;
 const ht=b=>b.blank?R*.93:R*Math.min(1,Math.max(.74,b.v[2]/225)),w=b=>Math.max(4,Math.round(ht(b)/400*(b.blank?b.w:b.v[1]||13+Math.min(b.p||200,900)/18)*10)/10);
