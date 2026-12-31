@@ -37,7 +37,8 @@ let L=[],last='',open=null;
 const spine=b=>{const k=b.i.join();if(!known.has(k))known.set(k,(async()=>{for(const[id,h]of b.i){
   const m=new Image();if(await new Promise(z=>{m.onload=()=>z(m.naturalHeight>=m.naturalWidth*2);m.onerror=()=>z(false);m.src=`https://image.yes24.com/goods/${id}/SIDE/XL`}))return{id,h,m,r:m.naturalWidth/m.naturalHeight}}
   return{id:b.i[0]?.[0],h:b.i[0]?.[1]||210,r:.085}})());return known.get(k)};
-const size=(b,W)=>{const w=Math.round(W*Math.min(1,Math.max(.8,b.h/235)));return[w,Math.max(12,Math.round(w*b.r))]};
+// 두께는 실제 비율의 80%로 조금 얇게 쌓아요
+const size=(b,W)=>{const w=Math.round(W*Math.min(1,Math.max(.8,b.h/235)));return[w,Math.max(11,Math.round(w*b.r*.8))]};
 // 틀 높이에 맞게 탑을 줄이고, 그래도 넘치면 먼저 담은 책부터 숨겨요
 const fit=()=>{if(!L.length)return;const H=P.clientHeight-6,sum=(l,W)=>l.reduce((n,b)=>n+size(b,W)[1]+1,0);
   let W=Math.min(P.clientWidth-20,320);while(W>135&&sum(L,W)>H)W-=5;
