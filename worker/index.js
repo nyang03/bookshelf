@@ -211,19 +211,36 @@ async function collect(env) {
     }
     if (pages.length) for (const id of gone) { delete have[id]; changed++; }
     if (changed) { await env.SENTENCES.put(KEY, JSON.stringify(have)); shelf = have; shelfAt = Date.now(); }
+    await keepDrawer(env);
   } finally {
     collecting = false;
   }
 }
-async function sentences(env) {
-  await books(env);
-  if (!pages.length) throw new Error('책 목록 없음');
+// 다 모은 문장 목록도 KV에 저장해 둡니다. 노션이 바빠서 책 목록을 못 읽어도 문장은 보여줄 수 있습니다
+const DRAWER = 'drawer-1';
+let drawerText = null;
+const drawer = have => pages.filter(b => have[b.id]?.l.length).map(b => ({ t: b.t, g: b.g, l: have[b.id].l }));
+async function keepDrawer(env) {
+  if (!pages.length) return;
+  const now = JSON.stringify(drawer(await stored(env)));
+  if (now === drawerText || now === '[]') return;
+  if (await env.SENTENCES.get(DRAWER) !== now) await env.SENTENCES.put(DRAWER, now);
+  drawerText = now;
+}
+async function sentences(env, quick) {
+  if (!quick) await books(env).catch(e => console.error(e.message));
+  if (!pages.length) {
+    const b = await env.SENTENCES.get(DRAWER, 'json');
+    if (b) return { todo: 0, b };
+    await books(env);
+    if (!pages.length) throw new Error('책 목록 없음');
+  }
   const have = await stored(env);
-  return { todo: stale(have).length, b: pages.filter(b => have[b.id]?.l.length).map(b => ({ t: b.t, g: b.g, l: have[b.id].l })) };
+  return { todo: stale(have).length, b: drawer(have) };
 }
 const LONG = 140; // 메인 카드에 다 들어가지 않는 긴 문장은 건너뜁니다
 async function quotes(env) {
-  const all = (await sentences(env)).b.flatMap(b => b.l.filter(x => x.q.length <= LONG).map(x => ({ t: b.t, ...x })));
+  const all = (await sentences(env, true)).b.flatMap(b => b.l.filter(x => x.q.length <= LONG).map(x => ({ t: b.t, ...x })));
   const pink = all.filter(x => x.h), from = pink.length >= 20 ? pink : all;
   for (let i = from.length; i > 1;) { const j = Math.random() * i-- | 0; [from[i], from[j]] = [from[j], from[i]]; }
   return from.slice(0, 20).map(({ t, p, q }) => ({ t, p, q }));

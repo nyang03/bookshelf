@@ -46,7 +46,7 @@ let asked=0;
 const more=async()=>{if(busy||Date.now()-asked<3500)return;busy=true;asked=Date.now();try{
   add(await get('/quotes'));keep();
   if(!seen.size)Q.replaceChildren(el('p','아직 짧은 문장을 찾지 못했어요. → 를 누르면 다시 골라요.',{className:'msg'}));
-}catch{if(!seen.size&&tries++<3){setTimeout(more,4e3);return}if(!seen.size)Q.replaceChildren(el('p','지금은 문장을 읽지 못해요. → 를 누르면 다시 해 봐요.',{className:'msg'}))}finally{busy=false}};
+}catch{if(!seen.size)setTimeout(more,tries<3?4e3:15e3);if(!seen.size&&tries++>=3)Q.replaceChildren(el('p','지금은 문장을 읽지 못해요. → 를 누르면 다시 해 봐요.',{className:'msg'}))}finally{busy=false}};
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const at=()=>Math.round(Q.scrollLeft/Q.clientWidth);
 const go=n=>{Q.scrollTo({left:(at()+n)*Q.clientWidth,behavior:calm?'auto':'smooth'});if(at()+n>=Q.children.length-3)more()};
