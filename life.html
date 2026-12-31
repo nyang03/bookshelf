@@ -8,7 +8,7 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Gothic A1","Apple SD Gothic Neo",sans-serif}
 header{display:flex;align-items:center;height:44px;padding-left:4px}
-header b{font-size:17px;margin-right:8px}header span{color:var(--sub);font-size:13px;flex:1}header a{color:inherit}
+header b{font-size:17px;margin-right:8px}header b{white-space:nowrap}header span{color:var(--sub);font-size:13px;margin-left:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header a{color:inherit}
 button{width:44px;height:44px;border:0;background:none;color:var(--pink);font:inherit;font-size:18px;cursor:pointer}
 /* 높이가 넉넉하면 여러 줄로 채워요 */
 #g{display:grid;grid-auto-flow:column;grid-auto-columns:118px;justify-content:start;gap:14px 16px;padding:4px 4px 8px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none}
@@ -19,7 +19,8 @@ button{width:44px;height:44px;border:0;background:none;color:var(--pink);font:in
 :focus-visible{outline:2px solid var(--pink);outline-offset:2px}
 .msg{color:var(--sub);white-space:nowrap}
 </style></head><body>
-<header><b>💗 인생책</b><span id="n"></span><button id="pv" aria-label="앞으로">←</button><button id="nx" aria-label="뒤로 더 보기">→</button></header>
+<!-- 노션이 오른쪽 위에 편집 버튼을 띄워서 화살표는 제목 옆에 둬요 -->
+<header><b>💗 인생책</b><button id="pv" aria-label="앞으로">←</button><button id="nx" aria-label="뒤로 더 보기">→</button><span id="n"></span></header>
 <div id="g" tabindex="0" aria-label="인생책 표지"><p class="msg">불러오는 중이에요</p></div>
 <script src="books.js"></script>
 <script>{
