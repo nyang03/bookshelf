@@ -140,7 +140,7 @@ const l=[...m].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0],'ko'
 if(B.some(b=>b.g.length)){sum(l.filter(x=>x[0]!=='분야 없음').length,'개 분야를 읽었어요');for(const[n,bs]of l.filter(x=>x[1].length>=10))group(n,bs.length+'권',bs,MR);
 const few=l.filter(x=>x[1].length<10);if(few.length)authors('그 밖의 분야',few.length+'개',few,MR)}
 else{sum('','');note('분야 기록을 불러오는 중이에요.')}}
-if(tab==='minumsa'){const n=put(MIN).length+put(YJ).length;sum(n,'권을 민음사 시리즈에 꽂았어요');group('세계문학전집',`1~${SIZE.min}번`,slots(SIZE.min,MIN,MINU,MINY),innerWidth<600?130:170);group('오늘의 젊은 작가',`1~${SIZE.yj}번`,slots(SIZE.yj,YJ,YJU),innerWidth<600?130:170);
+if(tab==='minumsa'){const n=put(MIN).length+put(YJ).length;sum(n,'권을 민음사 시리즈에 꽂았어요');group('세계문학전집',`1~${SIZE.min}번`,slots(SIZE.min,MIN,MINU,MINY),113);group('오늘의 젊은 작가',`1~${SIZE.yj}번`,slots(SIZE.yj,YJ,YJU),113);
 const l=pub('minumsa').filter(b=>![...Object.values(MIN),...Object.values(YJ)].includes(b.t));group('그 밖에 읽은 민음사 책',l.length+'권',l);
 }
 if(tab==='changbi'){const n=[...put(CB),...put(SY)],l=pub('changbi').filter(b=>!n.includes(b.t));sum(n.length,'권을 창비 시리즈에 꽂았어요');group('창비시선',`1~${SIZE.cb}번`,slots(SIZE.cb,CB,CBU),104);group('소설Y',`${SIZE.sy}권`,slots(SIZE.sy,SY,SYU).map(b=>({...b,no:0})),104);group('그 밖에 읽은 창비 책',l.length+'권',l);}
