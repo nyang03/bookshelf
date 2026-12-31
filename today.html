@@ -24,7 +24,7 @@ a{color:var(--pink);font-size:13px}
 figure{margin:0;padding:14px 14px 4px;height:100%}
 figure>div{height:100%;display:flex;flex-direction:column;padding:10px 16px 8px 20px;background:var(--paper);border-radius:2px 8px 8px 2px;box-shadow:0 1px 6px #7a2b4a26,inset 14px 0 14px -14px #7a2b4a55;font-family:"Gowun Batang","Apple SD Gothic Neo",serif}
 figcaption{flex:none;text-align:center;font-size:12px;color:var(--sub);border-bottom:1px solid light-dark(#f0d9e2,#4a333c);padding-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-blockquote{margin:auto 0;padding:6px 0;min-height:0;overflow-y:auto;white-space:pre-line;font-size:16px;line-height:1.75}
+blockquote{margin:auto 0;padding:6px 0;min-height:0;overflow-y:auto;white-space:pre-line;font-size:14px;line-height:1.75}
 figure span{flex:none;text-align:center;font-size:12px;color:var(--pink);min-height:18px}
 nav{position:absolute;right:8px;bottom:0}
 nav button{width:44px;height:40px;border:0;background:none;color:var(--pink);font:inherit;font-size:18px;cursor:pointer}
@@ -58,7 +58,7 @@ const now=async()=>{if(document.hidden)return;try{
 }catch{if(!last)$('now').replaceChildren(el('p','지금은 기록을 읽지 못해요.',{className:'msg'}))}};
 const Q=$('qs'),seen=new Set();let busy=false,tries=0;
 // 긴 문장은 칸에 들어갈 때까지 글씨를 조금씩 줄여요
-const fit=()=>Q.querySelectorAll('blockquote').forEach(b=>{let z=16;do b.style.fontSize=z+'px';while(b.scrollHeight>b.clientHeight+1&&(z-=.5)>=12)});
+const fit=()=>Q.querySelectorAll('blockquote').forEach(b=>{let z=14;do b.style.fontSize=z+'px';while(b.scrollHeight>b.clientHeight+1&&(z-=.5)>=12)});
 const all=[];
 const add=l=>{l=l.filter(x=>x.q&&!seen.has(x.q));
   if(!seen.size&&l.length)Q.replaceChildren();
