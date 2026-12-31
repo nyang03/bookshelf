@@ -3,7 +3,7 @@
 //   GET /find?t=제목  목록에 있는 책의 예스24 정보 (상품 번호, 책 높이, 시리즈)
 //   GET /sentences    책 페이지의 '문장 수집' 표에서 모은 모든 문장 (문장 서랍)
 //   GET /quotes       그중 분홍색으로 칠한 문장에서 무작위로 고른 것 (메인 카드)
-//   GET /page?id=    책 한 권의 정보와 모은 문장 (책을 누르면 뜨는 창)
+//   GET /page?id=    책 한 권의 정보와 한줄평, 모은 문장, 꼬리 물기 (책을 누르면 뜨는 창)
 //   GET /basket       책바구니에 담아 둔 책 (책탑)
 //   GET /cover?t=제목 노션 책표지 이미지로 이동 (예스24에 없는 책)
 const BOOKS = 'a2d0d87c-1961-4a64-b293-290661097502';
@@ -184,6 +184,24 @@ export function toSentences(markdown) {
   return out;
 }
 
+// 한줄평은 맨 위 콜아웃, 꼬리 물기는 '꼬리 물기' 콜아웃 뒤에 적은 글입니다. 비어 있으면 넣지 않습니다
+export function toNotes(markdown) {
+  const calls = [...markdown.matchAll(/<callout[^>]*>([\s\S]*?)<\/callout>/g)].map(m => ({ x: clean(m[1].replace(/(?<!\\)\*\*/g, '')), end: m.index + m[0].length }));
+  const is = (c, t) => c.x.replace(/\s/g, '') === t;
+  const from = calls.findIndex(c => is(c, '문장수집')), tail = calls.find(c => is(c, '꼬리물기'));
+  const w = from === 0 ? '' : (calls[0]?.x || '').replace(/^한\s?줄\s?평\s*[:\-]?\s*/, '');
+  const rest = tail ? markdown.slice(tail.end) : '', n = [];
+  for (const part of rest.replace(/<colgroup>[\s\S]*?<\/colgroup>/g, '').split(/<\/?(?:table|tr|td|p|callout)\b[^>]*>/)) { const x = clean(part.replace(/(?<!\\)\*\*/g, '')); if (x) n.push(x); }
+  return { ...(w && { w }), ...(n.length && { n }) };
+}
+const readPage = async (env, id) => {
+  const r = await fetch(`https://api.notion.com/v1/pages/${id}/markdown`, { headers: { Authorization: `Bearer ${env.NOTION_TOKEN.trim()}`, 'Notion-Version': '2026-03-11' } });
+  if (!r.ok) throw r.status;
+  const m = (await r.json()).markdown || '';
+  return { v: FORM, l: toSentences(m), ...toNotes(m) };
+};
+const FORM = 2; // 저장하는 모양이 바뀌면 올립니다. 예전 모양으로 저장된 책은 차례로 다시 읽습니다
+
 // 모은 문장은 Cloudflare KV에 저장하고, 그 뒤로 고친 책만 다시 읽습니다
 const KEY = 'sentences-1';
 let shelf = null, shelfAt = 0, collecting = false, collectAfter = 0;
@@ -200,14 +218,14 @@ async function collect(env) {
   if (collecting || Date.now() < collectAfter) return;
   collecting = true;
   try {
-    const have = { ...(await stored(env)) }, todo = stale(have).slice(0, 12), gone = Object.keys(have).filter(id => !pages.some(b => b.id === id));
+    const have = { ...(await stored(env)) }, todo = [...stale(have), ...pages.filter(b => have[b.id]?.e === b.e && have[b.id].v !== FORM)].slice(0, 12), gone = Object.keys(have).filter(id => !pages.some(b => b.id === id));
     let changed = 0;
     // 노션은 1초에 3번쯤만 읽을 수 있습니다
     for (const b of todo) {
       const wait = new Promise(z => setTimeout(z, 400));
-      const r = await fetch(`https://api.notion.com/v1/pages/${b.id}/markdown`, { headers: { Authorization: `Bearer ${env.NOTION_TOKEN.trim()}`, 'Notion-Version': '2026-03-11' } });
-      if (!r.ok) { console.error(`문장 ${r.status}`); collectAfter = Date.now() + 30e3; break; }
-      have[b.id] = { e: b.e, l: toSentences((await r.json()).markdown || '') };
+      let page;
+      try { page = await readPage(env, b.id); } catch (e) { console.error(`문장 ${e}`); collectAfter = Date.now() + 30e3; break; }
+      have[b.id] = { e: b.e, ...page };
       changed++;
       await wait;
     }
@@ -367,7 +385,9 @@ export default {
         const [rows, have] = await Promise.all([cache.rows || kept(env).then(l => l || books(env, ctx)), stored(env)]);
         const b = /^[0-9a-f]{32}$/.test(id) && rows.find(x => x.u.endsWith(id));
         if (!b) return send({ error: '목록에 없는 책이에요' }, 404);
-        return send({ b, l: have[Object.keys(have).find(k => bare(k) === id)]?.l || [] });
+        let p = have[Object.keys(have).find(k => bare(k) === id)];
+        if (p?.v !== FORM) p = await readPage(env, id).catch(() => p); // 아직 다시 읽지 않은 책은 지금 읽습니다
+        return send({ b, l: p?.l || [], w: p?.w || '', n: p?.n || [] });
       }
       if (url.pathname === '/basket') return send(await inBasket(env));
       if (url.pathname === '/quotes' || url.pathname === '/sentences') {
