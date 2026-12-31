@@ -42,7 +42,7 @@ header button{width:44px;height:44px;color:var(--pink);font-size:18px}header but
 <header><b id="h">독서 달력</b><button id="pv" aria-label="이전 달">←</button><button id="nx" aria-label="다음 달">→</button><span id="s">불러오는 중이에요</span></header>
 <main id="g"></main><div id="y" role="group" aria-label="달마다 읽은 권수"></div>
 <section id="b" tabindex="0" aria-label="이 달에 읽은 책" hidden></section>
-<script src="books.js?2"></script><script src="link.js?2"></script>
+<script src="books.js?2"></script><script src="link.js?2"></script><script src="records.js?1"></script>
 <script>{
 const LIVE='https://bookshelf.jamdark0530.workers.dev',$=i=>document.getElementById(i),el=(t,x,p)=>Object.assign(document.createElement(t),x!=null&&{textContent:x},p);
 let l=[],last='';const now=()=>new Date();let y=now().getFullYear(),m=now().getMonth()+1;
@@ -71,7 +71,7 @@ const draw=()=>{const a=of(y,m),n=new Date(y,m,0).getDate(),f=new Date(y,m-1,1).
     for(const t of tapes){const p=Math.max(t.from,w*14)-w*14,q=Math.min(t.to,w*14+14)-w*14;if(q<=p)continue;
       let n=lanes.findIndex(x=>x<=p);if(n<0)n=lanes.length;lanes[n]=q;
       const e=link(t.b,{className:'tp'+(q-p<2?' s':''),textContent:q-p<2?'':t.b.t+(t.open?' 읽는 중':'')});
-      e.ariaLabel=`${t.b.t} 읽은 기간`;e.style.cssText=`left:${p*u}%;width:${(q-p)*u}%;top:calc(min(52%,100% - var(--st)*var(--n)) + var(--st)*${n});--c:${TAPE[Math.floor(m%12/3)][t.k]}cc;transform:rotate(${q-p>6?-.25:-.9}deg)`;ov.append(e)}
+      e.ariaLabel=`${t.b.t} 읽은 기간`;e.style.cssText=`left:${p*u}%;width:${(q-p)*u}%;top:calc(min(52%,100% - var(--st)*var(--n)) + var(--st)*${n});--c:${TAPE[Math.floor(m%12/3)][t.k]}a6;transform:rotate(${q-p>6?-.25:-.9}deg)`;ov.append(e)}
     ov.style.setProperty('--n',lanes.length); // 칸 높이는 그대로 두고, 테이프가 많으면 간격을 좁혀요
     r.append(ov);
     out.push(r)}
@@ -85,7 +85,6 @@ const fill=()=>{const a=of(y,m).sort((p,q)=>q.d.localeCompare(p.d)),h=Math.min(r
   B.style.setProperty('--h',h+'px');B.replaceChildren(...a.map(b=>{const e=el('div');e.append(cover(b),el('b',b.t),el('span',`${m}월 ${+b.d.slice(4)}일`));return e}));B.scrollLeft=0};
 let W='';addEventListener('resize',()=>{const k=innerWidth+'x'+innerHeight;if(k!==W&&l.length){W=k;fill()}});
 const go=n=>{m+=n;if(m<1){m=12;y--}if(m>12){m=1;y++}draw()};$('pv').onclick=()=>go(-1);$('nx').onclick=()=>go(1);
-const sync=async()=>{if(document.hidden)return;try{const r=await fetch(LIVE+'/books');if(!r.ok)throw 0;const x=await r.json(),j=JSON.stringify(x)+today();if(j!==last){last=j;l=x;draw()}}
-catch{if(!last&&!l.length){l=RAW.trim().split('\n').map(x=>{const[t,p,r,f,d]=x.split('|');return{t,p:+p||0,d,c:0}});draw()}}};
-sync();setInterval(sync,60e3);document.addEventListener('visibilitychange',sync);
+records(x=>{if(!x){if(!l.length){l=RAW.trim().split('\n').map(x=>{const[t,p,r,f,d]=x.split('|');return{t,p:+p||0,d,c:0}});draw()}return}
+  const j=JSON.stringify(x)+today();if(j!==last){last=j;l=x;draw()}});
 }</script><script src="fresh.js"></script></body></html>

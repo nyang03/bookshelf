@@ -48,16 +48,18 @@ const seat=()=>{const r=open.e.getBoundingClientRect(),h=C.offsetHeight;C.style.
 const shut=()=>{if(!open)return;open.e.setAttribute('aria-expanded',false);open=null;C.hidden=true};
 const show=b=>{const same=open===b;shut();if(same)return;open=b;b.e.setAttribute('aria-expanded',true);
   C.replaceChildren(el('b',b.t),el('span',b.a));if(b.id)C.append(el('a','예스24',{href:`https://www.yes24.com/Product/Goods/${b.id}`,target:'_blank',rel:'noopener'}));C.hidden=false;seat()};
-const load=async()=>{if(document.hidden)return;try{
-  const r=await fetch('https://bookshelf.jamdark0530.workers.dev/basket');if(!r.ok)throw r.status;
-  const d=await r.json(),j=JSON.stringify(d);if(j===last)return;
+const draw=async d=>{const j=JSON.stringify(d);if(j===last)return;
   const next=await Promise.all(d.map(async(b,i)=>({...b,...await spine(b),o:[0,5,-4,2,-6,4,-1][i%7]})));
   last=j;shut();L=next;L.filter(b=>!b.m).forEach((b,i)=>b.c=TONE[i%5]);$('n').textContent=L.length?L.length+'권':'';
   for(const b of L){b.e=el('button',null,{ariaLabel:[b.t,b.a].filter(Boolean).join(', '),ariaExpanded:'false',title:b.t});b.e.append(b.m||el('span',b.t));if(b.m)b.m.alt='';b.e.onclick=()=>show(b)}
-  P.replaceChildren(...L.length?L.map(b=>b.e).reverse():[el('p','책바구니가 비어 있어요.',{className:'msg'})]);fit();
+  P.replaceChildren(...L.length?L.map(b=>b.e).reverse():[el('p','책바구니가 비어 있어요.',{className:'msg'})]);fit()};
+// 지난번 책탑을 먼저 보여주고, 새 목록을 받으면 다시 쌓아요
+const load=async()=>{if(document.hidden)return;try{
+  const r=await fetch('https://bookshelf.jamdark0530.workers.dev/basket');if(!r.ok)throw r.status;
+  const d=await r.json();try{localStorage.basket=JSON.stringify(d)}catch{}await draw(d);
 }catch{if(!last)P.replaceChildren(el('p','지금은 책바구니를 읽지 못해요.',{className:'msg'}))}};
 addEventListener('click',e=>{if(!e.target.closest('#pile button,#card'))shut()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&open){const b=open;shut();b.e.focus()}});
 new ResizeObserver(fit).observe(P);
-load();setInterval(load,60e3);document.addEventListener('visibilitychange',load);
+(async()=>{try{await draw(JSON.parse(localStorage.basket))}catch{}load()})();setInterval(load,60e3);document.addEventListener('visibilitychange',load);
 }</script><script src="fresh.js"></script></body></html>

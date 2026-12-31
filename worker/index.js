@@ -1,5 +1,5 @@
 // 노션 비밀 키를 공개하지 않고 책꽂이에 독서 기록을 보내 주는 서버
-//   GET /books        노션 도서DB의 책 목록
+//   GET /books        노션 도서DB의 책 목록 (?quick=1이면 노션을 기다리지 않고 저장해 둔 목록)
 //   GET /find?t=제목  목록에 있는 책의 예스24 정보 (상품 번호, 책 높이, 시리즈)
 //   GET /sentences    책 페이지의 '문장 수집' 표에서 모은 모든 문장 (문장 서랍)
 //   GET /quotes       그중 분홍색으로 칠한 문장에서 무작위로 고른 것 (메인 카드)
@@ -130,13 +130,33 @@ async function fillCovers(env) {
   }
 }
 
-function books(env) {
+// 마지막으로 읽은 목록을 KV에 저장해 둡니다. 노션이 느리거나 바쁠 때 먼저 보여줍니다
+const LAST = 'books-1';
+let keptText = null;
+const kept = async env => (await env.SENTENCES.get(LAST, 'json').catch(() => null)) || null;
+async function keep(env, rows) {
+  const now = JSON.stringify(rows);
+  if (now === keptText) return;
+  try {
+    // 바뀐 것이 있을 때만 씁니다 (KV는 하루에 1,000번까지 쓸 수 있습니다)
+    if (JSON.stringify(await kept(env)) !== now) await env.SENTENCES.put(LAST, now);
+    keptText = now;
+  } catch (e) { console.error(e.message); }
+}
+
+function books(env, ctx) {
   if (cache.rows && Date.now() - cache.at < FRESH) return cache.rows;
   // 동시에 여러 명이 열어도 노션은 한 번만 읽습니다
   cache.wait ||= load(env)
-    .then(rows => { cache.rows = rows; cache.at = Date.now(); return rows; })
+    .then(rows => { cache.rows = rows; cache.at = Date.now(); const job = keep(env, rows); return ctx ? (ctx.waitUntil(job), rows) : job.then(() => rows); })
     // 노션이 바쁘면 조금 전에 읽은 기록을 보여주고 30초 뒤에 다시 읽습니다
-    .catch(e => { if (!cache.rows) throw e; cache.at = Date.now() + 10e3; return cache.rows; })
+    .catch(async e => {
+      if (cache.rows) { cache.at = Date.now() + 10e3; return cache.rows; }
+      console.error(e.message);
+      const rows = await kept(env);
+      if (!rows) throw e;
+      return rows;
+    })
     .finally(() => { cache.wait = null; });
   return cache.wait;
 }
@@ -199,6 +219,7 @@ async function collect(env) {
 }
 async function sentences(env) {
   await books(env);
+  if (!pages.length) throw new Error('책 목록 없음');
   const have = await stored(env);
   return { todo: stale(have).length, b: pages.filter(b => have[b.id]?.l.length).map(b => ({ t: b.t, g: b.g, l: have[b.id].l })) };
 }
@@ -265,7 +286,7 @@ export function pick({ t, a }, items) {
 let basket = { at: 0, out: null, wait: null };
 const FOUND = 'basket-1';
 async function loadBasket(env) {
-  const [rows, read] = await Promise.all([query(env, BASKET, ['title']), books(env)]);
+  const [rows, read] = await Promise.all([query(env, BASKET, ['title']), cache.rows || kept(env).then(l => l || books(env))]);
   const l = rows.sort((x, y) => x.created_time < y.created_time ? -1 : 1).map(x => {
     const [t, ...a] = text(Object.values(x.properties).find(v => v.title)).split('_');
     return { t: t.trim(), a: a.join(' ').trim() };
@@ -313,7 +334,9 @@ export default {
         return send({ NOTION_TOKEN: !!env.NOTION_TOKEN, YES24_KEY: !!env.YES24_KEY, notionLike: like(/notion/i), yesLike: like(/yes/i), total: Object.keys(env).length, coverWrite: fillStatus });
       }
       if (url.pathname === '/books') {
-        const rows = await books(env);
+        const quick = url.searchParams.has('quick') && (cache.rows || await kept(env));
+        if (quick) return send(quick);
+        const rows = await books(env, ctx);
         if (empty.length) ctx.waitUntil(fillCovers(env));
         return send(rows);
       }
