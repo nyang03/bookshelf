@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>지금 읽는 책과 문장</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191919);--ink:light-dark(#22201e,#eeeae6);--sub:light-dark(#68625d,#aaa39c);--pink:light-dark(#b8336a,#ff8db5);--panel:light-dark(#fbf0f4,#2c2226)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100vh;min-height:360px;display:flex;flex-direction:column;gap:12px;background:var(--bg);color:var(--ink);font:15px/1.5 "Gothic A1","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+section{background:var(--panel);border-radius:12px}
+.track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.track>*{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.now{display:flex;gap:14px;align-items:center;padding:14px}
+.now img{width:84px;border-radius:4px;box-shadow:0 1px 5px #0003;flex:none}
+small,.now span{display:block;color:var(--sub);font-size:13px}
+.now b{display:block;font-size:17px;line-height:1.3;margin:2px 0 4px}
+a{color:var(--pink);font-size:13px}
+#say{flex:1;min-height:170px;max-height:320px;display:flex;flex-direction:column;padding:14px 0 6px}
+#say>small{padding:0 16px}
+#qs{flex:1}
+figure{margin:0;padding:8px 16px;display:flex;flex-direction:column;overflow-y:auto}
+blockquote{margin:auto 0;white-space:pre-line;font-size:15.5px;line-height:1.65}
+figcaption{color:var(--sub);font-size:13px;margin-top:8px}
+nav{display:flex;justify-content:flex-end;padding:0 8px}
+nav button{width:44px;height:40px;border:0;background:none;color:var(--pink);font:inherit;font-size:18px;cursor:pointer}
+:focus-visible{outline:2px solid var(--pink);outline-offset:-2px}
+.msg{padding:16px;margin:0;color:var(--sub)}
+</style></head><body>
+<section id="now" class="track" aria-label="지금 읽는 책"><p class="msg">불러오는 중이에요</p></section>
+<section id="say" aria-label="책에서 만난 문장"><small>책에서 만난 문장</small><div id="qs" class="track" tabindex="0"><p class="msg">문장을 고르는 중이에요</p></div><nav><button id="pv" aria-label="이전 문장">←</button><button id="nx" aria-label="다음 문장">→</button></nav></section>
+<script>{
+const LIVE='https://bookshelf.jamdark0530.workers.dev',$=i=>document.getElementById(i);
+const el=(tag,text,props)=>Object.assign(document.createElement(tag),text!=null&&{textContent:text},props);
+const get=async p=>{const r=await fetch(LIVE+p);if(!r.ok)throw r.status;return r.json()};
+let last='';
+const now=async()=>{if(document.hidden)return;try{
+  const l=(await get('/books')).filter(b=>b.now),j=JSON.stringify(l);if(j===last)return;last=j;
+  $('now').replaceChildren(...l.length?l.map(b=>{
+    const d=el('div',null,{className:'now'}),x=el('div'),s=/^\d{6}/.test(b.d)&&`20${b.d.slice(0,2)}.${b.d.slice(2,4)}.${b.d.slice(4,6)} 시작`;
+    if(b.c){const i=el('img',null,{alt:'',src:`${LIVE}/cover?t=${encodeURIComponent(b.t)}`});i.onerror=()=>i.remove();d.append(i)}
+    x.append(el('small','지금 읽는 책'),el('b',b.t),el('span',[b.pub,b.p&&b.p+'쪽'].filter(Boolean).join(' · ')));if(s)x.append(el('span',s));
+    get('/find?t='+encodeURIComponent(b.t)).then(f=>f.id&&x.append(el('a','예스24에서 보기',{href:`https://www.yes24.com/Product/Goods/${f.id}`,target:'_blank',rel:'noopener'}))).catch(()=>{});
+    d.append(x);return d}):[el('p','지금 읽는 책이 없어요. 노션에서 책크리스트를 읽는중으로 바꾸면 여기에 나와요.',{className:'msg'})]);
+}catch{if(!last)$('now').replaceChildren(el('p','지금은 기록을 읽지 못해요.',{className:'msg'}))}};
+const Q=$('qs'),seen=new Set();let busy=false;
+const more=async()=>{if(busy)return;busy=true;try{
+  const l=(await get('/quotes')).filter(x=>!seen.has(x.q));
+  if(!seen.size&&l.length)Q.replaceChildren();
+  for(const x of l){seen.add(x.q);const f=el('figure');f.append(el('blockquote',x.q),el('figcaption',`『${x.t}』 ${x.p}`.trim()));Q.append(f)}
+  if(!seen.size)Q.replaceChildren(el('p','아직 짧은 문장을 찾지 못했어요. → 를 누르면 다시 골라요.',{className:'msg'}));
+}catch{if(!seen.size)Q.replaceChildren(el('p','지금은 문장을 읽지 못해요. → 를 누르면 다시 해 봐요.',{className:'msg'}))}finally{busy=false}};
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const at=()=>Math.round(Q.scrollLeft/Q.clientWidth);
+const go=n=>{Q.scrollTo({left:(at()+n)*Q.clientWidth,behavior:calm?'auto':'smooth'});if(at()+n>=Q.children.length-3)more()};
+let t=0;const stop=()=>{clearInterval(t)};
+$('pv').onclick=()=>{stop();go(-1)};$('nx').onclick=()=>{stop();go(1)};
+Q.addEventListener('scroll',()=>{if(at()>=Q.children.length-3)more()},{passive:true});
+// 12초마다 저절로 넘어가고, 직접 넘기거나 마우스를 올리면 멈춰요
+$('say').addEventListener('pointerdown',stop);$('say').addEventListener('pointerenter',stop);Q.addEventListener('focus',stop);
+if(!calm)t=setInterval(()=>{if(!document.hidden)go(1)},12e3);
+now();more();setInterval(now,60e3);document.addEventListener('visibilitychange',now);
+}</script></body></html>

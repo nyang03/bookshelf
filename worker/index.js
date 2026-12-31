@@ -1,6 +1,7 @@
 // 노션 비밀 키를 공개하지 않고 책꽂이에 독서 기록을 보내 주는 서버
 //   GET /books        노션 도서DB의 책 목록
 //   GET /find?t=제목  목록에 있는 책의 예스24 정보 (상품 번호, 책 높이, 시리즈)
+//   GET /quotes       책 페이지의 '문장 수집' 표에서 무작위로 고른 문장
 //   GET /cover?t=제목 노션 책표지 이미지로 이동 (예스24에 없는 책)
 const BOOKS = 'a2d0d87c-1961-4a64-b293-290661097502';
 const PUBLISHERS = '4382500c-25a5-81cc-a269-000bb3d1af31';
@@ -11,6 +12,7 @@ const FRESH = 20e3; // 노션을 다시 읽기까지 기다리는 시간
 let cache = { at: 0, rows: null, wait: null };
 const found = new Map();
 let covers = new Map();
+let pages = [];
 let empty = [], filling = false, fillAfter = 0, fillStatus = 0;
 const tried = new Set();
 
@@ -49,6 +51,7 @@ export function toBook(page, names) {
     n: p['번호']?.number || 0,
     c: fileUrl(p['책표지']) ? 1 : 0,
     f: p['인생책']?.checkbox ? 1 : 0,
+    now: state === '읽는중' ? 1 : 0,
     d: end ? day(end) : day(start || page.created_time) + 's',
     pub: (p['출판사']?.relation || []).map(x => names.get(x.id)).filter(Boolean).join('/'),
   };
@@ -61,6 +64,7 @@ async function load(env) {
   ]);
   const names = new Map(pubs.map(p => [p.id, text(p.properties['이름'])]));
   covers = new Map(books.map(b => [text(b.properties['도서명']), fileUrl(b.properties['책표지'])]));
+  pages = books.map(b => ({ id: b.id, t: text(b.properties['도서명']) })).filter(b => b.t);
   // 표지가 빈 책. 적는 중인 책을 건드리지 않게 3분 넘게 안 고친 것만 고릅니다
   empty = books.filter(b => !b.properties['책표지']?.files?.length && Date.now() - Date.parse(b.last_edited_time) > 180e3)
     .map(b => ({ id: b.id, book: toBook(b, names) })).filter(x => x.book.t);
@@ -101,6 +105,49 @@ function books(env) {
     .then(rows => { cache.rows = rows; cache.at = Date.now(); return rows; })
     .finally(() => { cache.wait = null; });
   return cache.wait;
+}
+
+// 책 페이지의 문장 표를 읽습니다. 표는 [페이지, 문장] 두 칸이고 첫 줄은 제목 줄이에요
+const LONG = 140; // 카드에 다 들어가지 않는 긴 문장은 건너뜁니다
+const plain = cell => (cell || []).map(t => t.plain_text).join('').trim();
+export function toQuotes(rows, t) {
+  return rows.map(r => r.table_row?.cells || []).filter(c => c.length === 2)
+    .map(c => ({ t, p: plain(c[0]), q: plain(c[1]) }))
+    .filter(x => x.q && x.q.length <= LONG && !/문장$/.test(x.q.slice(0, 5)));
+}
+async function children(env, id) {
+  const r = await fetch(`https://api.notion.com/v1/blocks/${id}/children?page_size=100`, {
+    headers: { Authorization: `Bearer ${env.NOTION_TOKEN.trim()}`, 'Notion-Version': '2026-12-01' },
+  });
+  if (!r.ok) throw new Error(`notion ${r.status}`);
+  return (await r.json()).results;
+}
+const shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const quoted = new Map(); // 책마다 10분 동안 기억
+async function quotesOf(env, { id, t }) {
+  const old = quoted.get(id);
+  if (old && Date.now() - old.at < 600e3) return old.list;
+  const table = (await children(env, id)).find(b => b.type === 'table' && b.table.table_width === 2);
+  const list = table ? toQuotes(await children(env, table.id), t) : [];
+  quoted.set(id, { at: Date.now(), list });
+  return list;
+}
+let picked = { at: 0, wait: null };
+async function pick(env) {
+  await books(env);
+  // 한 번에 책 10권만 엽니다. 책마다 문장은 두 개까지
+  const got = await Promise.allSettled(shuffle([...pages]).slice(0, 10).map(b => quotesOf(env, b)));
+  const list = got.flatMap(g => g.status === 'fulfilled' ? shuffle([...g.value]).slice(0, 2) : []);
+  if (!list.length && got.some(g => g.status === 'rejected')) throw got.find(g => g.status === 'rejected').reason;
+  return shuffle(list);
+}
+function quotes(env) {
+  // 여러 명이 함께 열어도 노션을 5초에 한 번만 읽습니다
+  if (!picked.wait || Date.now() - picked.at > 5e3) {
+    picked = { at: Date.now(), wait: pick(env) };
+    picked.wait.catch(() => { picked.at = 0; });
+  }
+  return picked.wait;
 }
 
 const norm = s => s.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
@@ -161,6 +208,7 @@ export default {
         if (empty.length) ctx.waitUntil(fillCovers(env));
         return send(rows);
       }
+      if (url.pathname === '/quotes') return send(await quotes(env));
       if (url.pathname === '/find') {
         // 노션에 적힌 책만 찾아 줍니다
         const book = (await books(env)).find(b => b.t === url.searchParams.get('t'));
