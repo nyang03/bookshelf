@@ -60,7 +60,7 @@ body{position:relative}
 <p class="note">책 정보와 이미지: <a href="https://www.yes24.com" target="_blank" rel="noopener" style="color:inherit">예스24</a></p>
 </main>
 <aside id="card" aria-live="polite" hidden><div><i id="sp"></i><img id="cv" alt="" hidden><div id="tx"></div><button id="pv" aria-label="이전 책">←</button><button id="nx" aria-label="다음 책">→</button></div></aside>
-<script src="books.js"></script><script src="link.js?2"></script>
+<script src="books.js?2"></script><script src="link.js?2"></script>
 <script>{
 const $=i=>document.getElementById(i),card=$('card'),main=document.querySelector('main');
 const shut=()=>{card.hidden=true;cur=-1;document.querySelector('.row .on')?.classList.remove('on')};
@@ -81,7 +81,7 @@ let B,by;
 const fill=l=>{B=l.sort((a,b)=>b.d.slice(0,6).localeCompare(a.d.slice(0,6)));by=new Map(B.map(b=>[b.t,b]))};
 fill(RAW.trim().split('\n').map(l=>make(...l.split('|').slice(0,5))));
 const slots=(n,m={},u={},yy={})=>Array.from({length:n},(_,i)=>by.has(m[i+1])?{...by.get(m[i+1]),no:i+1,...(yy[i+1]&&{v:yy[i+1]})}:{no:i+1,t:u[i+1]||'',blank:1,w:18+hash('w'+i*7)%14});
-const T=[['mine','내가 읽은 책'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스'],['munhak','문학동네'],['moonji','문학과지성'],['author','작가별']];
+const T=[['mine','내가 읽은 책'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스'],['munhak','문학동네'],['moonji','문학과지성'],['young','젊은 작가'],['author','작가별']];
 let tab='mine',life=false,q='',flat=[],cur=-1;
 let R=150;
 const ht=b=>b.blank?R*.93:R*Math.min(1,Math.max(.74,b.v[2]/225)),w=b=>Math.max(b.blank&&R<104?3:4,Math.round(ht(b)/400*(b.blank?b.w:b.v[1]||13+Math.min(b.p||200,900)/18)*10)/10);
@@ -138,6 +138,7 @@ if(tab==='changbi'){const n=put(CB),l=pub('changbi').filter(b=>!n.includes(b.t))
 if(tab==='wisdom'){const n=put(WP),l=pub('wisdom').filter(b=>!n.includes(b.t));sum(n.filter(t=>by.get(t).read).length,'권을 위픽에서 읽었어요');group('위픽',`1~${SIZE.wp}번`,slots(SIZE.wp,WP,WPU),104);group('그 밖에 읽은 위즈덤하우스 책',l.length+'권',l);}
 const poem=(k,name,n,m,u,who)=>{const read=put(m),l=pub(k).filter(b=>!read.includes(b.t));sum(read.length,`권을 ${name}에 꽂았어요`);group(name,`1~${n}번`,slots(n,m,u),k==='moonji'?JR:104);if(l.length)group(`그 밖에 읽은 ${who} 책`,l.length+'권',l);};
 if(tab==='munhak')poem('munhak','문학동네시인선',SIZE.md,MD,MDU,'문학동네');
+if(tab==='young'){sum(put(YJ).length,'권을 오늘의 젊은 작가에 꽂았어요');group('오늘의 젊은 작가',`1~${SIZE.yj}번`,slots(SIZE.yj,YJ,YJU),150)}
 if(tab==='moonji')poem('moonji','문학과지성 시인선',SIZE.mj,MJ,MJU,'문학과지성사');
 return main.offsetHeight<=innerHeight}
 function pick(i,stay){if(!flat[i])return shut();card.hidden=false;document.querySelector('.row .on')?.classList.remove('on');cur=i;const b=flat[i],at=document.querySelector(`[data-i="${i}"]`);at.classList.add('on');if(pages>1&&at.closest('.row').pg!==page)show(at.closest('.row').pg);
@@ -161,7 +162,7 @@ let H0=innerHeight;addEventListener('resize',()=>{if(innerHeight!==H0){H0=innerH
 const KEYS={minumsa:'민음사',changbi:'창비',wisdom:'위즈덤하우스',munhak:'문학동네',moonji:'문학과지성'};
 const redraw=()=>{const t=flat[cur]?.t,n=flat[cur]?.no,y=scrollY;draw();const i=!t&&!n?-1:flat.findIndex(b=>t?b.t===t:n&&b.no===n);if(i>=0)pick(i);scrollTo(0,y)};
 // 시리즈 번호를 알면 그 칸에 꽂아요. 이미 다른 책이 있는 칸은 건드리지 않아요
-const SLOT={MIN:[MIN,MINU,'min'],CB:[CB,CBU,'cb'],MD:[MD,MDU,'md'],MJ:[MJ,MJU,'mj'],WP:[WP,WPU,'wp']},plain=s=>s.toLowerCase().replace(/\s\d+$/,'').replace(/[^\p{L}\p{N}]/gu,'');
+const SLOT={MIN:[MIN,MINU,'min'],CB:[CB,CBU,'cb'],MD:[MD,MDU,'md'],MJ:[MJ,MJU,'mj'],WP:[WP,WPU,'wp'],YJ:[YJ,YJU,'yj']},plain=s=>s.toLowerCase().replace(/\s\d+$/,'').replace(/[^\p{L}\p{N}]/gu,'');
 // 노션 번호 칸에 적은 값(force)은 자동으로 찾은 번호보다 먼저예요
 const force=(t,n,slot)=>{const[m,,z]=SLOT[slot];if(m[n]&&m[n]!==t||n>999)return;for(const k in m)if(m[k]===t)delete m[k];m[n]=t;SIZE[z]=Math.max(SIZE[z],n)},
 at=(t,n)=>Object.values(SLOT).some(([m])=>m[n]===t),PSLOT={minumsa:'MIN',changbi:'CB',munhak:'MD',moonji:'MJ',wisdom:'WP'};
@@ -170,8 +171,8 @@ const ns=no?.n?[no.n]:plain(t).length>2||no?Object.keys(u).filter(n=>plain(u[n])
 for(const n of ns)if(!m[n]&&n<=SIZE[z]+50){m[n]=t;SIZE[z]=Math.max(SIZE[z],n)}};
 // 처음 보는 책은 예스24에서 책등을 찾아요
 const meet=async({t,n,pub})=>{try{const x=await(await fetch(`${LIVE}/find?t=${encodeURIComponent(t)}`)).json();
-// 위픽은 소개에 번호가 없어서 제목으로 칸을 찾아요
-if(x.s?.split('/').includes('위픽'))x.no={slot:'WP',n:0};
+// 위픽과 오늘의 젊은 작가는 소개에 번호가 없어서 제목으로 칸을 찾아요
+if(x.s?.split('/').includes('위픽'))x.no={slot:'WP',n:0};if(x.s?.split('/').includes('오늘의 젊은 작가'))x.no={slot:'YJ',n:0};
 if(n){const k=x.no?.slot||(x.id===0&&PSLOT[Object.keys(KEYS).find(k=>pub.includes(KEYS[k]))]);if(k)force(t,n,k)}if(Y[t])return;if(!x.id){if(x.id===0)Y[t]=[0,0,205,'#8b8680'];return}
 const im=new Image(),ok=await new Promise(z=>{im.onload=()=>z(im.naturalHeight>=im.naturalWidth*2);im.onerror=()=>z(false);im.src=src(x.id)});
 Y[t]=[x.id,ok?Math.round(im.naturalWidth*400/im.naturalHeight):0,x.h,'#8b8680'];place(t,x.no)}catch{}};
