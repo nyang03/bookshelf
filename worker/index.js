@@ -72,6 +72,24 @@ function books(env) {
 
 const norm = s => s.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
 
+// 책 소개에 적힌 시리즈 번호를 찾습니다. 예: "문학동네시인선 224번으로 출간되었다"
+const SERIES = {
+  MIN: [/민음사 세계문학전집/, '세계\\s*문학\\s*전집'],
+  CB: [/창비시선/, '창비\\s*시선'],
+  MD: [/문학동네\s?시인선/, '문학동네\\s*시인선'],
+  MJ: [/문학과지성 시인선/, '문학과\\s*지성사?\\s*시인선'],
+};
+export function number(item) {
+  const names = (item.series || []).map(s => s.seriesName).join('/');
+  const slot = Object.keys(SERIES).find(k => SERIES[k][0].test(names));
+  if (!slot) return null;
+  const intro = Object.values(item.contentDetail || {}).join(' ').replace(/<[^>]*>/g, ' ');
+  const re = new RegExp(`${SERIES[slot][1]}의?[^0-9가-힣]{0,8}(?:제\\s*)?(\\d{1,3})\\s*(?:번|권|호)`, 'g');
+  const hits = new Set([...intro.matchAll(re)].map(m => +m[1]));
+  // 번호가 여러 개 나오면 어느 것이 맞는지 알 수 없으니 비워 둡니다
+  return { slot, n: hits.size === 1 ? [...hits][0] : 0 };
+}
+
 async function find(env, book) {
   const key = `${book.t}|${book.pub}`;
   if (found.has(key)) return found.get(key);
@@ -85,7 +103,7 @@ async function find(env, book) {
   const same = x => pubs.some(p => norm(x.publisher).includes(p) || p.includes(norm(x.publisher)));
   const [x] = (d.data?.items || []).filter(x => norm(x.title) === norm(book.t))
     .sort((a, b) => same(b) - same(a) || (b.salePoint || 0) - (a.salePoint || 0));
-  const out = x ? { id: x.itemId, h: x.length >= 120 && x.length <= 320 ? x.length : 210, s: (x.series || []).map(s => s.seriesName).join('/') } : { id: 0 };
+  const out = x ? { id: x.itemId, h: x.length >= 120 && x.length <= 320 ? x.length : 210, s: (x.series || []).map(s => s.seriesName).join('/'), no: number(x) } : { id: 0 };
   if (found.size > 500) found.clear();
   found.set(key, out);
   return out;

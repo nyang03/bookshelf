@@ -105,10 +105,15 @@ let W0=0;const ro=new ResizeObserver(()=>{const n=$('shelf').clientWidth;if(n!==
 // 노션의 지금 기록으로 바꿔요. 달라진 게 없으면 화면을 다시 그리지 않아요
 const KEYS={minumsa:'민음사',changbi:'창비',wisdom:'위즈덤하우스',munhak:'문학동네',moonji:'문학과지성'};
 const redraw=()=>{const t=flat[cur]?.t,n=flat[cur]?.no;draw();const i=flat.findIndex(b=>t?b.t===t:n&&b.no===n);if(i>=0)pick(i)};
+// 시리즈 번호를 알면 그 칸에 꽂아요. 이미 다른 책이 있는 칸은 건드리지 않아요
+const SLOT={MIN:[MIN,MINU,'min'],CB:[CB,CBU,'cb'],MD:[MD,MDU,'md'],MJ:[MJ,MJU,'mj']},plain=s=>s.toLowerCase().replace(/\s\d+$/,'').replace(/[^\p{L}\p{N}]/gu,'');
+const place=(t,no)=>{const k=no?.slot||'MIN',[m,u,z]=SLOT[k];if(Object.values(m).includes(t))return;
+const ns=no?.n?[no.n]:plain(t).length>2||no?Object.keys(u).filter(n=>plain(u[n])===plain(t)):[];
+for(const n of ns)if(!m[n]&&n<=SIZE[z]+50){m[n]=t;SIZE[z]=Math.max(SIZE[z],n)}};
 // 처음 보는 책은 예스24에서 책등을 찾아요
 const meet=async t=>{try{const x=await(await fetch(`${LIVE}/find?t=${encodeURIComponent(t)}`)).json();if(!x.id){if(x.id===0)Y[t]=[0,0,205,'#8b8680'];return}
 const im=new Image(),ok=await new Promise(z=>{im.onload=()=>z(im.naturalHeight>=im.naturalWidth*2);im.onerror=()=>z(false);im.src=src(x.id)});
-Y[t]=[x.id,ok?Math.round(im.naturalWidth*400/im.naturalHeight):0,x.h,'#8b8680'];if(x.s.includes('위픽')&&!WP.includes(t))WP.push(t)}catch{}};
+Y[t]=[x.id,ok?Math.round(im.naturalWidth*400/im.naturalHeight):0,x.h,'#8b8680'];place(t,x.no);if(x.s.includes('위픽')&&!WP.includes(t))WP.push(t)}catch{}};
 let last='',busy=false;
 const sync=async()=>{if(!LIVE||busy||document.hidden)return;busy=true;try{const res=await fetch(LIVE+'/books');if(!res.ok)return;const l=await res.json(),j=JSON.stringify(l);if(!l.length||j===last)return;
 const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c)));for(const k in KEYS)PUB[k]=l.filter(b=>b.pub.replace(/\s/g,'').includes(KEYS[k])).map(b=>b.t);redraw()};
