@@ -112,7 +112,10 @@ const split=()=>{const S=[...$('shelf').querySelectorAll('section')],m=S.map(s=>
 $('pg').hidden=false;S.forEach(s=>{s.hidden=true});const room=innerHeight-main.offsetHeight;let n=0,x=0,cut=0;
 S.forEach((s,i)=>{let head=m[i][0];const all=m[i][1].reduce((p,c)=>p+c,head);if(all>room)cut++;else if(x&&x+all>room){n++;x=0} // 한 장에 들어가는 묶음은 나누지 않아요
 s.querySelectorAll('.row').forEach((r,k)=>{const h=m[i][1][k];if(x&&x+head+h>room){n++;x=0;head=m[i][0]}r.pg=n;x+=head+h;head=0})});pages=n+1;$('pg').hidden=pages<2;show(0);return !cut};
+let NR=104; // 민음사 책 높이
 function draw(){pages=1;let ok;
+// 민음사는 한 장에 네 줄이 보이게, 모자라면 책을 조금씩 줄여요
+if(tab==='minumsa'){for(NR=104;NR>=60;NR-=4){if(paint())return;split();if(rows().filter(r=>r.pg===0).length>3)return}NR=104;paint();split();return}
 // 문학과지성 시인선은 권수가 많아서, 한 장에 다 보이게 높이를 줄여요
 if(tab==='moonji'){for(JR=104;JR>=32;JR-=4)if(paint())return;JR=104}
 for(MR of[150,140,130,120,110])if((ok=paint())||!FIT.has(tab))break;
@@ -140,7 +143,7 @@ const l=[...m].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0],'ko'
 if(B.some(b=>b.g.length)){sum(l.filter(x=>x[0]!=='분야 없음').length,'개 분야를 읽었어요');for(const[n,bs]of l.filter(x=>x[1].length>=10))group(n,bs.length+'권',bs,MR);
 const few=l.filter(x=>x[1].length<10);if(few.length)authors('그 밖의 분야',few.length+'개',few,MR)}
 else{sum('','');note('분야 기록을 불러오는 중이에요.')}}
-if(tab==='minumsa'){const n=put(MIN).length+put(YJ).length;sum(n,'권을 민음사 시리즈에 꽂았어요');group('세계문학전집',`1~${SIZE.min}번`,slots(SIZE.min,MIN,MINU,MINY),113);group('오늘의 젊은 작가',`1~${SIZE.yj}번`,slots(SIZE.yj,YJ,YJU),113);
+if(tab==='minumsa'){const n=put(MIN).length+put(YJ).length;sum(n,'권을 민음사 시리즈에 꽂았어요');group('세계문학전집',`1~${SIZE.min}번`,slots(SIZE.min,MIN,MINU,MINY),NR);group('오늘의 젊은 작가',`1~${SIZE.yj}번`,slots(SIZE.yj,YJ,YJU),NR);
 const l=pub('minumsa').filter(b=>![...Object.values(MIN),...Object.values(YJ)].includes(b.t));group('그 밖에 읽은 민음사 책',l.length+'권',l);
 }
 if(tab==='changbi'){const n=[...put(CB),...put(SY)],l=pub('changbi').filter(b=>!n.includes(b.t));sum(n.length,'권을 창비 시리즈에 꽂았어요');group('창비시선',`1~${SIZE.cb}번`,slots(SIZE.cb,CB,CBU),104);group('소설Y',`${SIZE.sy}권`,slots(SIZE.sy,SY,SYU).map(b=>({...b,no:0})),104);group('그 밖에 읽은 창비 책',l.length+'권',l);}
