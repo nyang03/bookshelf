@@ -44,16 +44,23 @@ const now=async()=>{if(document.hidden)return;try{
     get('/find?t='+encodeURIComponent(b.t)).then(f=>f.id&&x.append(el('a','예스24에서 보기',{href:`https://www.yes24.com/Product/Goods/${f.id}`,target:'_blank',rel:'noopener'}))).catch(()=>{});
     d.append(x);return d}):[el('p','지금 읽는 책이 없어요. 노션에서 책크리스트를 읽는중으로 바꾸면 여기에 나와요.',{className:'msg'})]);
 }catch{if(!last)$('now').replaceChildren(el('p','지금은 기록을 읽지 못해요.',{className:'msg'}))}};
-const Q=$('qs'),seen=new Set();let busy=false;
+const Q=$('qs'),seen=new Set();let busy=false,tries=0;
 // 긴 문장은 칸에 들어갈 때까지 글씨를 조금씩 줄여요
 const fit=()=>Q.querySelectorAll('blockquote').forEach(b=>{let z=15.5;do b.style.fontSize=z+'px';while(b.scrollHeight>b.clientHeight+1&&(z-=.5)>=12)});
-const more=async()=>{if(busy)return;busy=true;try{
-  const l=(await get('/quotes')).filter(x=>!seen.has(x.q));
+const all=[];
+const add=l=>{l=l.filter(x=>x.q&&!seen.has(x.q));
   if(!seen.size&&l.length)Q.replaceChildren();
-  for(const x of l){seen.add(x.q);const f=el('figure');const c=el('figcaption');c.append(el('b',`『${x.t}』`),el('span',x.p));f.append(el('blockquote',x.q),c);Q.append(f)}
-  fit();
+  for(const x of l){seen.add(x.q);all.push(x);const f=el('figure');const c=el('figcaption');c.append(el('b',`『${x.t}』`),el('span',x.p));f.append(el('blockquote',x.q),c);Q.append(f)}
+  fit();};
+// 본 문장을 이 기기에 기억해 두고, 다음에 열 때 바로 보여줘요
+const saved=()=>{try{return JSON.parse(localStorage.quotes||'[]')}catch{return[]}};
+const keep=()=>{try{localStorage.quotes=JSON.stringify([...new Map([...saved(),...all].map(x=>[x.q,x])).values()].slice(-150))}catch{}};
+const mix=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+let asked=0;
+const more=async()=>{if(busy||Date.now()-asked<3500)return;busy=true;asked=Date.now();try{
+  add(await get('/quotes'));keep();
   if(!seen.size)Q.replaceChildren(el('p','아직 짧은 문장을 찾지 못했어요. → 를 누르면 다시 골라요.',{className:'msg'}));
-}catch{if(!seen.size)Q.replaceChildren(el('p','지금은 문장을 읽지 못해요. → 를 누르면 다시 해 봐요.',{className:'msg'}))}finally{busy=false}};
+}catch{if(!seen.size&&tries++<3){setTimeout(more,4e3);return}if(!seen.size)Q.replaceChildren(el('p','지금은 문장을 읽지 못해요. → 를 누르면 다시 해 봐요.',{className:'msg'}))}finally{busy=false}};
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const at=()=>Math.round(Q.scrollLeft/Q.clientWidth);
 const go=n=>{Q.scrollTo({left:(at()+n)*Q.clientWidth,behavior:calm?'auto':'smooth'});if(at()+n>=Q.children.length-3)more()};
@@ -63,6 +70,7 @@ Q.addEventListener('scroll',()=>{if(at()>=Q.children.length-3)more()},{passive:t
 // 12초마다 저절로 넘어가고, 직접 넘기거나 마우스를 올리면 멈춰요
 $('say').addEventListener('pointerdown',stop);$('say').addEventListener('pointerenter',stop);Q.addEventListener('focus',stop);
 if(!calm)t=setInterval(()=>{if(!document.hidden)go(1)},12e3);
-addEventListener('resize',fit);document.fonts?.addEventListener('loadingdone',fit);
+new ResizeObserver(fit).observe(Q);document.fonts?.addEventListener('loadingdone',fit);
+add(mix(saved()).slice(0,20));
 now();more();setInterval(now,60e3);document.addEventListener('visibilitychange',now);
 }</script></body></html>

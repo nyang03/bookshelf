@@ -103,6 +103,8 @@ function books(env) {
   // 동시에 여러 명이 열어도 노션은 한 번만 읽습니다
   cache.wait ||= load(env)
     .then(rows => { cache.rows = rows; cache.at = Date.now(); return rows; })
+    // 노션이 바쁘면 조금 전에 읽은 기록을 보여주고 30초 뒤에 다시 읽습니다
+    .catch(e => { if (!cache.rows) throw e; cache.at = Date.now() + 10e3; return cache.rows; })
     .finally(() => { cache.wait = null; });
   return cache.wait;
 }
@@ -123,10 +125,10 @@ async function children(env, id) {
   return (await r.json()).results;
 }
 const shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const quoted = new Map(); // 책마다 10분 동안 기억
+const quoted = new Map(); // 책마다 한 시간 동안 기억
 async function quotesOf(env, { id, t }) {
   const old = quoted.get(id);
-  if (old && Date.now() - old.at < 600e3) return old.list;
+  if (old && Date.now() - old.at < 3600e3) return old.list;
   const table = (await children(env, id)).find(b => b.type === 'table' && b.table.table_width === 2);
   const list = table ? toQuotes(await children(env, table.id), t) : [];
   quoted.set(id, { at: Date.now(), list });
@@ -135,18 +137,20 @@ async function quotesOf(env, { id, t }) {
 let picked = { at: 0, wait: null };
 async function pick(env) {
   await books(env);
-  // 한 번에 책 10권만 엽니다. 책마다 문장은 두 개까지
-  const got = await Promise.allSettled(shuffle([...pages]).slice(0, 10).map(b => quotesOf(env, b)));
-  const list = got.flatMap(g => g.status === 'fulfilled' ? shuffle([...g.value]).slice(0, 2) : []);
-  if (!list.length && got.some(g => g.status === 'rejected')) throw got.find(g => g.status === 'rejected').reason;
+  // 노션은 1초에 3번쯤만 읽을 수 있어서, 한 번에 새 책 5권만 두 권씩 열고 전에 읽은 문장과 섞습니다
+  const old = [...quoted.values()].flatMap(x => x.list), got = [];
+  let error;
+  const todo = shuffle([...pages]).slice(0, 5);
+  await Promise.all([0, 1].map(async () => {
+    for (let b; !error && (b = todo.pop());) await quotesOf(env, b).then(l => got.push(...shuffle([...l]).slice(0, 3)), e => { error = e; });
+  }));
+  const list = [...new Map([...got, ...shuffle(old).slice(0, 16)].map(x => [x.q, x])).values()].slice(0, 20);
+  if (!list.length && error) throw error;
   return shuffle(list);
 }
 function quotes(env) {
-  // 여러 명이 함께 열어도 노션을 5초에 한 번만 읽습니다
-  if (!picked.wait || Date.now() - picked.at > 5e3) {
-    picked = { at: Date.now(), wait: pick(env) };
-    picked.wait.catch(() => { picked.at = 0; });
-  }
+  // 여러 명이 함께 열어도 10초에 한 번만 새로 고릅니다
+  if (!picked.wait || Date.now() - picked.at > 10e3) picked = { at: Date.now(), wait: pick(env) };
   return picked.wait;
 }
 
