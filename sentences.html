@@ -34,7 +34,7 @@ li.p .se{background:var(--panel);border-radius:6px;padding:2px 10px;margin:-2px 
 <main id="g" aria-live="polite"><p class="msg">문장을 꺼내는 중이에요</p></main>
 <button id="more" hidden>더 보기</button>
 <footer>책표지 제공: <a href="https://www.yes24.com" target="_blank" rel="noopener">예스24</a></footer>
-<script src="books.js"></script>
+<script src="books.js"></script><script src="link.js"></script>
 <script>{
 const LIVE='https://bookshelf.jamdark0530.workers.dev',$=i=>document.getElementById(i),G=$('g'),STEP=60;
 const el=(t,x,p)=>Object.assign(document.createElement(t),x!=null&&{textContent:x},p);
@@ -42,9 +42,8 @@ let S=[],info=new Map(),tab='all',q='',shown=STEP,last='',cols=0;
 const plain=s=>s.toLowerCase().replace(/\s+/g,'');
 const img=t=>{const id=Y[t]?.[0],from=[id&&`https://image.yes24.com/goods/${id}/L`,info.get(t)?.c&&`${LIVE}/cover?t=${encodeURIComponent(t)}`].filter(Boolean),i=el('img',null,{alt:'',loading:'lazy'});
   i.onerror=()=>{const u=from.shift();if(u)i.src=u;else i.remove()};i.onerror();return i};
-const link=(e,u)=>{if(!u)return e;e.href=u;e.target='_blank';e.rel='noopener';
-  // 휴대폰 앱에서는 새 창이 막힐 수 있어서, 막히면 바로 이동해요
-  if(matchMedia('(pointer:coarse)').matches)e.onclick=v=>{v.preventDefault();const w=window.open(u,'_blank');if(w)w.opener=null;else try{window.top.location.href=u}catch{location.href=u}};return e};
+// 문장 페이지 위에 책 페이지를 팝업으로 열어요
+const link=(e,u)=>u?toBook(e,u,'4472500c25a581039f6ded1224c6e8aa'):e;
 const hit=()=>{const k=plain(q);return S.filter(x=>(tab==='all'||tab==='book'||(tab==='pink'?x.h:x.g.includes(tab.slice(2))))&&(!k||plain(x.q).includes(k)||plain(x.t).includes(k)))};
 const width=()=>Math.max(1,Math.min(3,Math.floor(G.clientWidth/270)));
 const draw=()=>{const l=hit();cols=width();

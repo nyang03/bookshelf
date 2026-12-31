@@ -42,7 +42,7 @@ header button{width:44px;height:44px;color:var(--pink);font-size:18px}header but
 <header><b id="h">독서 달력</b><button id="pv" aria-label="이전 달">←</button><button id="nx" aria-label="다음 달">→</button><span id="s">불러오는 중이에요</span></header>
 <main id="g"></main><div id="y" role="group" aria-label="달마다 읽은 권수"></div>
 <section id="b" tabindex="0" aria-label="이 달에 읽은 책" hidden></section>
-<script src="books.js"></script>
+<script src="books.js"></script><script src="link.js"></script>
 <script>{
 const LIVE='https://bookshelf.jamdark0530.workers.dev',$=i=>document.getElementById(i),el=(t,x,p)=>Object.assign(document.createElement(t),x!=null&&{textContent:x},p);
 let l=[],last='';const now=()=>new Date();let y=now().getFullYear(),m=now().getMonth()+1;
@@ -52,10 +52,7 @@ const of=(y,m)=>l.filter(b=>b.d.length===6&&b.d.startsWith(ymd(y,m,1).slice(0,4)
 // 계절 색: 봄 3~5월, 여름 6~8월, 가을 9~11월, 겨울 12~2월. 이어 읽은 책끼리 달라지게 차례로 써요
 const TAPE=[['#c2ddf0','#d3cbec','#e6c3ce','#bcd8cc','#d5dae0'],['#f7c5d5','#d9c8ef','#c9e4ba','#f6e5a3','#f9cfba'],['#b3e3d4','#b8dcf4','#f3eb9c','#cde7a4','#f9c3b4'],['#f3c597','#e8d083','#e3ab99','#cdd0a0','#d5bba5']];
 const link=(b,props)=>{const u=b.u||(Y[b.t]?.[0]?`https://www.yes24.com/product/goods/${Y[b.t][0]}`:''),a=el(u?'a':'div',null,{title:b.t,...props});
-  if(u){a.href=u;a.target='_blank';a.rel='noopener';
-    // 휴대폰 앱에서는 새 창이 막힐 수 있어서, 막히면 바로 이동해요
-    if(matchMedia('(pointer:coarse)').matches)a.onclick=e=>{e.preventDefault();const w=window.open(u,'_blank');if(w)w.opener=null;else try{window.top.location.href=u}catch{location.href=u}}}
-  return a};
+  return u?toBook(a,u):a};
 const cover=b=>{const a=link(b),id=Y[b.t]?.[0],from=[id&&`https://image.yes24.com/goods/${id}/L`,b.c&&`${LIVE}/cover?t=${encodeURIComponent(b.t)}`].filter(Boolean),im=el('img',null,{alt:b.t});
   im.onerror=()=>{const u=from.shift();if(u)im.src=u;else{a.className='no';a.textContent=b.t}};a.append(im);im.onerror();return a};
 const draw=()=>{const a=of(y,m),n=new Date(y,m,0).getDate(),f=new Date(y,m-1,1).getDay(),T=today(),A=ymd(y,m,1),Z=ymd(y,m,n);
