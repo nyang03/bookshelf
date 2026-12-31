@@ -11,6 +11,8 @@ const toBook=(a,u)=>{
   // 사이트가 바뀌면 아이폰이 노션 앱을 열어 버려서, 보고 있는 사이트 주소를 그대로 써요
   const web=id&&/(^|\.)notion\.(so|site)$/.test(top)?`https://${top}/${id}`:u;let at=0;
   const tab=x=>{const w=window.open(x,'_blank');if(w)w.opener=null;return w},here=x=>{try{window.top.location.href=x}catch{tab(x)||(location.href=x)}};
+  // 앱은 열렸는지 알려 주지 않아서 한 번만 부르고, 4초 뒤에도 이 화면이 그대로면 다른 방법으로 한 번 더 불러요
+  const call=x=>{tab(x);let t=setTimeout(()=>{if(!document.hidden)here(x)},4e3);const stop=()=>clearTimeout(t);addEventListener('pagehide',stop,{once:true});document.addEventListener('visibilitychange',stop,{once:true});a.addEventListener('click',stop,{once:true,capture:true})};
   // 안 열리면 한 번 더 눌러서 새 탭으로 열 수 있어요
-  a.onclick=e=>{e.preventDefault();const again=Date.now()-at<8e3;at=Date.now();if(again)tab(u)||here(u);else if(app&&id)tab(`notion://www.notion.so/${id}`)||here(`notion://www.notion.so/${id}`);else here(web)};
+  a.onclick=e=>{e.preventDefault();const again=Date.now()-at<8e3;at=Date.now();if(again)tab(u)||here(u);else if(app&&id)call(`notion://www.notion.so/${id}`);else here(web)};
   return a};
