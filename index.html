@@ -28,6 +28,9 @@ button,input{font:inherit;color:inherit}
 .row button{flex:none;padding:0;border:0;border-radius:1px;cursor:pointer;background:var(--c,var(--blank)) center/100% 100% no-repeat;overflow:hidden}
 .row .bk{box-shadow:inset 0 0 0 .5px #0003}.row button span{display:block;margin:auto;writing-mode:vertical-rl;font-weight:600;line-height:1;white-space:nowrap;max-height:92%;overflow:hidden}
 .row .mk{background-size:auto 100%;background-position:left center}
+/* 표지 왼쪽 16~18% 자리만 책등 너비로 늘려요 */
+.row .mj{background-size:4500% 100%;background-position:16.6% 0}
+#shelf .low{margin-bottom:6px}
 .row .half{opacity:.4}
 .row .on{outline:2px solid var(--ink);outline-offset:1px;position:relative;z-index:1}
 /* 작가별: 작가마다 책을 묶고 아래에 이름을 붙여요 */
@@ -46,7 +49,7 @@ body{position:relative}
 #tx a{color:var(--pink);font-size:14px;display:inline-block;padding:4px 0;margin-right:12px}#tx a+a{color:var(--sub)}
 #tx{flex:1}#tx b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:18px;line-height:1.3}#tx span{display:block;font-size:14px;color:var(--sub)}
 #card button{width:44px;height:44px;margin:-4px;border:0;border-radius:50%;color:var(--pink);font-size:18px;background:none;cursor:pointer;flex:none}
-@media(max-height:700px){main{padding:8px 16px 0}h2{margin:12px 0 8px}#shelf .note{display:none}}
+@media(max-height:700px){main{padding:8px 16px 1px}h2{margin:12px 0 8px}#shelf .note{display:none}}
 [hidden]{display:none!important}
 </style></head><body><main>
 <h1>독서 책꽂이</h1>
@@ -57,7 +60,7 @@ body{position:relative}
 <p class="note">책 정보와 이미지: <a href="https://www.yes24.com" target="_blank" rel="noopener" style="color:inherit">예스24</a></p>
 </main>
 <aside id="card" aria-live="polite" hidden><div><i id="sp"></i><img id="cv" alt="" hidden><div id="tx"></div><button id="pv" aria-label="이전 책">←</button><button id="nx" aria-label="다음 책">→</button></div></aside>
-<script src="books.js"></script><script src="link.js"></script>
+<script src="books.js"></script><script src="link.js?2"></script>
 <script>{
 const $=i=>document.getElementById(i),card=$('card'),main=document.querySelector('main');
 const shut=()=>{card.hidden=true;cur=-1;document.querySelector('.row .on')?.classList.remove('on')};
@@ -81,12 +84,14 @@ const slots=(n,m={},u={},yy={})=>Array.from({length:n},(_,i)=>by.has(m[i+1])?{..
 const T=[['mine','내가 읽은 책'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스'],['munhak','문학동네'],['moonji','문학과지성'],['author','작가별']];
 let tab='mine',life=false,q='',flat=[],cur=-1;
 let R=150;
-const ht=b=>b.blank?R*.93:R*Math.min(1,Math.max(.74,b.v[2]/225)),w=b=>Math.max(4,Math.round(ht(b)/400*(b.blank?b.w:b.v[1]||13+Math.min(b.p||200,900)/18)*10)/10);
+const ht=b=>b.blank?R*.93:R*Math.min(1,Math.max(.74,b.v[2]/225)),w=b=>Math.max(b.blank&&R<104?3:4,Math.round(ht(b)/400*(b.blank?b.w:b.v[1]||13+Math.min(b.p||200,900)/18)*10)/10);
 const fg=c=>{const n=parseInt(c.slice(1),16);return(n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>150?'#222':'#fff'};
-function spine(b){const e=document.createElement('button');e.style.width=w(b)+'px';e.style.height=ht(b)+'px';if(!b.blank){e.className=b.read?'bk':'bk half';e.style.setProperty('--c',b.v[3]);if(b.v[1])e.style.backgroundImage=`url(${src(b.v[0])})`;else{const u=cover(b);if(u){e.classList.add('mk');e.style.backgroundImage=`linear-gradient(${b.v[3]}b3,${b.v[3]}b3),url("${u}")`}{const l=document.createElement('span');l.textContent=b.t;l.style.color=fg(b.v[3]);l.style.fontSize=Math.max(4.5,Math.min(10,w(b)*.62,ht(b)*.78/b.t.length))+'px';e.append(l)}}}e.dataset.i=flat.length;e.setAttribute('aria-label',(b.no?b.no+'번 ':'')+(b.t||'빈칸'));flat.push(b);return e}
+function spine(b){const e=document.createElement('button');e.style.width=w(b)+'px';e.style.height=ht(b)+'px';if(!b.blank){e.className=b.read?'bk':'bk half';e.style.setProperty('--c',b.v[3]);if(tab==='moonji'&&b.no&&cover(b)){
+// 문학과지성 시인선은 책등이 희어서, 표지에서 바탕색과 테두리 색이 보이는 세로 띠를 입혀요
+e.classList.add('mj');e.style.backgroundImage=`url("${cover(b)}")`}else if(b.v[1])e.style.backgroundImage=`url(${src(b.v[0])})`;else{const u=cover(b);if(u){e.classList.add('mk');e.style.backgroundImage=`linear-gradient(${b.v[3]}b3,${b.v[3]}b3),url("${u}")`}{const l=document.createElement('span');l.textContent=b.t;l.style.color=fg(b.v[3]);l.style.fontSize=Math.max(4.5,Math.min(10,w(b)*.62,ht(b)*.78/b.t.length))+'px';e.append(l)}}}e.dataset.i=flat.length;e.setAttribute('aria-label',(b.no?b.no+'번 ':'')+(b.t||'빈칸'));flat.push(b);return e}
 function head(title,side){const s=document.createElement('section'),h=document.createElement('h2'),sp=document.createElement('span');h.textContent=title;sp.textContent=side;h.append(sp);s.append(h);$('shelf').append(s);return s}
 function group(title,side,list,rh=150){R=rh;const W=$('shelf').clientWidth,s=head(title,side);let row,x=1e9;
-for(const b of list){if(x+w(b)+1>W){row=document.createElement('div');row.className='row';row.style.setProperty('--rh',R);s.append(row);x=0}
+for(const b of list){if(x+w(b)+1>W){row=document.createElement('div');row.className=R<90?'row low':'row';row.style.setProperty('--rh',R);s.append(row);x=0}
 row.append(spine(b));x+=w(b)+1}}
 // 작가 묶음을 한 줄에 들어가는 만큼씩 놓아요
 function authors(title,side,l,rh){R=rh;const s=head(title,side),W=$('shelf').clientWidth;let row;
@@ -99,14 +104,17 @@ function pub(k){return PUB[k].map(t=>by.get(t)).filter(Boolean)}
 const put=m=>Object.values(m).filter(t=>by.has(t))
 // 노션 페이지 스크롤이 책꽂이에 걸리지 않게, 언제나 한 화면에 맞춰요.
 // 책 크기를 조금씩 줄여 보고, 그래도 넘치면 책장을 여러 장으로 나눠 ← →로 넘겨요
-let MR=150,page=0,pages=1;
+let MR=150,JR=104,page=0,pages=1;
 const rows=()=>[...document.querySelectorAll('.row')];
 const show=n=>{page=n;$('pt').textContent=`${n+1} / ${pages}`;rows().forEach(r=>{r.hidden=r.pg!==n});$('shelf').querySelectorAll('section').forEach(s=>{s.hidden=!s.querySelector('.row:not([hidden])')})};
 const split=()=>{const S=[...$('shelf').querySelectorAll('section')],m=S.map(s=>[s.querySelector('h2').offsetHeight+34,[...s.querySelectorAll('.row')].map(r=>r.offsetHeight+10)]);
 $('pg').hidden=false;S.forEach(s=>{s.hidden=true});const room=innerHeight-main.offsetHeight;let n=0,x=0,cut=0;
 S.forEach((s,i)=>{let head=m[i][0];const all=m[i][1].reduce((p,c)=>p+c,head);if(all>room)cut++;else if(x&&x+all>room){n++;x=0} // 한 장에 들어가는 묶음은 나누지 않아요
 s.querySelectorAll('.row').forEach((r,k)=>{const h=m[i][1][k];if(x&&x+head+h>room){n++;x=0;head=m[i][0]}r.pg=n;x+=head+h;head=0})});pages=n+1;$('pg').hidden=pages<2;show(0);return !cut};
-function draw(){pages=1;let ok;for(MR of[150,140,130,120,110])if((ok=paint())||tab!=='mine'&&tab!=='author')break;
+function draw(){pages=1;let ok;
+// 문학과지성 시인선은 권수가 많아서, 한 장에 다 보이게 높이를 줄여요
+if(tab==='moonji'){for(JR=104;JR>=32;JR-=4)if(paint())return;JR=104}
+for(MR of[150,140,130,120,110])if((ok=paint())||tab!=='mine'&&tab!=='author')break;
 if(ok||!flat.length)return;
 // 한 해의 책은 한 장에 모이게, 필요하면 책을 조금 더 줄여요
 if(tab==='mine')for(MR of[150,140,130,120,110,100,90,80]){paint();if(split())return}
@@ -128,13 +136,13 @@ const l=pub('minumsa').filter(b=>!Object.values(MIN).includes(b.t));group('그 �
 }
 if(tab==='changbi'){const n=put(CB),l=pub('changbi').filter(b=>!n.includes(b.t));sum(n.length,'권을 창비시선에 꽂았어요');group('창비시선',`1~${SIZE.cb}번`,slots(SIZE.cb,CB,CBU),104);group('그 밖에 읽은 창비 책',l.length+'권',l);}
 if(tab==='wisdom'){const n=put(WP),l=pub('wisdom').filter(b=>!n.includes(b.t));sum(n.filter(t=>by.get(t).read).length,'권을 위픽에서 읽었어요');group('위픽',`1~${SIZE.wp}번`,slots(SIZE.wp,WP,WPU),104);group('그 밖에 읽은 위즈덤하우스 책',l.length+'권',l);}
-const poem=(k,name,n,m,u,who)=>{const read=put(m),l=pub(k).filter(b=>!read.includes(b.t));sum(read.length,`권을 ${name}에 꽂았어요`);group(name,`1~${n}번`,slots(n,m,u),104);if(l.length)group(`그 밖에 읽은 ${who} 책`,l.length+'권',l);};
+const poem=(k,name,n,m,u,who)=>{const read=put(m),l=pub(k).filter(b=>!read.includes(b.t));sum(read.length,`권을 ${name}에 꽂았어요`);group(name,`1~${n}번`,slots(n,m,u),k==='moonji'?JR:104);if(l.length)group(`그 밖에 읽은 ${who} 책`,l.length+'권',l);};
 if(tab==='munhak')poem('munhak','문학동네시인선',SIZE.md,MD,MDU,'문학동네');
 if(tab==='moonji')poem('moonji','문학과지성 시인선',SIZE.mj,MJ,MJU,'문학과지성사');
 return main.offsetHeight<=innerHeight}
 function pick(i,stay){if(!flat[i])return shut();card.hidden=false;document.querySelector('.row .on')?.classList.remove('on');cur=i;const b=flat[i],at=document.querySelector(`[data-i="${i}"]`);at.classList.add('on');if(pages>1&&at.closest('.row').pg!==page)show(at.closest('.row').pg);
 const z=$('sp').style;z.width=Math.max(8,112/400*(b.blank?b.w:b.v[1]||30))+'px';z.backgroundColor=b.blank?'var(--blank)':b.v[3];z.backgroundImage=!b.blank&&b.v[1]?`url(${src(b.v[0])})`:'none';// 표지를 보여주고, 표지가 없거나 불러오지 못하면 책등을 보여줘요
-const cv=$('cv'),has=!b.blank&&cover(b);cv.hidden=true;$('sp').hidden=false;cv.onload=()=>{cv.hidden=false;$('sp').hidden=true};cv.removeAttribute('src');if(has){cv.alt=b.t+' 표지';cv.src=has}
+const cv=$('cv'),has=!b.blank&&cover(b);cv.hidden=true;$('sp').hidden=false;cv.onload=()=>{cv.hidden=false;$('sp').hidden=true;if(!card.hidden)seat(true)};cv.removeAttribute('src');if(has){cv.alt=b.t+' 표지';cv.src=has}
 const a=document.createElement('b'),s=document.createElement('span'),d=document.createElement('span');a.textContent=(b.no?b.no+'. ':'')+(b.t||'아직 제목이 없는 칸');
 const f=x=>`20${x.slice(0,2)}.${x.slice(2,4)}.${x.slice(4,6)}`;
 if(b.blank)s.textContent='아직 안 읽은 책';else{s.textContent=[b.r?'★'.repeat(b.r)+'☆'.repeat(5-b.r):'별점 없음',b.life?'인생책':''].filter(Boolean).join(' · ');if(b.a?.length)s.textContent=b.a.join(', ')+' · '+s.textContent;d.textContent=[b.read?f(b.d)+' 다 읽음':f(b.d)+' 시작',b.p?b.p+'쪽':''].filter(Boolean).join(' · ')}
