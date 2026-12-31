@@ -65,7 +65,7 @@ body{position:relative}
 <p class="note">책 정보와 이미지: <a href="https://www.yes24.com" target="_blank" rel="noopener" style="color:inherit">예스24</a></p>
 </main>
 <aside id="card" aria-live="polite" hidden><div><i id="sp"></i><img id="cv" alt="" hidden><div id="tx"></div><button id="pv" aria-label="이전 책">←</button><button id="nx" aria-label="다음 책">→</button></div></aside>
-<script src="books.js?3"></script><script src="link.js?4"></script><script src="records.js?3"></script>
+<script src="books.js?4"></script><script src="link.js?4"></script><script src="records.js?3"></script>
 <script>{
 const $=i=>document.getElementById(i),card=$('card'),main=document.querySelector('main');
 const shut=()=>{card.hidden=true;cur=-1;document.querySelector('.row .on')?.classList.remove('on')};
@@ -196,15 +196,17 @@ const place=(t,no)=>{const k=no?.slot||'MIN',[m,u,z]=SLOT[k];if(Object.values(m)
 const same=Object.keys(u).filter(n=>u[n]===t),ns=no?.n?[no.n]:same.length?same:plain(t).length>2||no?Object.keys(u).filter(n=>plain(u[n])===plain(t)):[];
 for(const n of ns)if(!m[n]&&n<=SIZE[z]+50){m[n]=t;SIZE[z]=Math.max(SIZE[z],n)}};
 // 처음 보는 책은 예스24에서 책등을 찾아요
-const meet=async({t,n,pub})=>{try{const x=await(await fetch(`${LIVE}/find?t=${encodeURIComponent(t)}`)).json();
+const meet=async({t,n,pub})=>{try{const x=await(await fetch(`${LIVE}/find?t=${encodeURIComponent(t)}`)).json();if(x.error)throw x.error;
 // 위픽과 오늘의 젊은 작가는 소개에 번호가 없어서 제목으로 칸을 찾아요
 if(x.s?.split('/').includes('위픽'))x.no={slot:'WP',n:0};if(x.s?.split('/').includes('오늘의 젊은 작가'))x.no={slot:'YJ',n:0};if(x.s?.split('/').includes('소설Y'))x.no={slot:'SY',n:0};
 if(n){const k=x.no?.slot||(x.id===0&&PSLOT[Object.keys(KEYS).find(k=>pub.includes(KEYS[k]))]);if(k)force(t,n,k)}if(Y[t])return;if(!x.id){if(x.id===0)Y[t]=[0,0,205,'#8b8680'];return}
 const im=new Image(),ok=await new Promise(z=>{im.onload=()=>z(im.naturalHeight>=im.naturalWidth*2);im.onerror=()=>z(false);im.src=src(x.id)});
-Y[t]=[x.id,ok?Math.round(im.naturalWidth*400/im.naturalHeight):0,x.h,'#8b8680'];place(t,x.no)}catch{}};
+Y[t]=[x.id,ok?Math.round(im.naturalWidth*400/im.naturalHeight):0,x.h,'#8b8680'];place(t,x.no)}catch{asked.delete(t+n);last=''}}; // 못 읽었으면 1분 뒤에 다시 찾아요
 let last='',busy=false,next=null;const asked=new Set();
 const sync=async l=>{if(!l)return;if(busy){next=l;return}busy=true;try{const j=JSON.stringify(l);if(j===last)return;
-const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c,b.u,b.a,b.g,b.k)));for(const k in KEYS)PUB[k]=l.filter(b=>b.pub.replace(/\s/g,'').includes(KEYS[k])).map(b=>b.t);redraw()};
-use();last=j;const fresh=l.filter(b=>b.n&&!at(b.t,b.n)&&!asked.has(b.t+b.n)||!Y[b.t]&&!RAW.includes('\n'+b.t+'|')).slice(0,20);fresh.forEach(b=>asked.add(b.t+b.n));if(fresh.length){await Promise.all(fresh.map(meet));use()}}catch{}finally{busy=false;if(next){const n=next;next=null;sync(n)}}};
+const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c,b.u,b.a,b.g,b.k)));for(const k in KEYS)PUB[k]=l.filter(b=>b.pub.replace(/\s/g,'').includes(KEYS[k])).map(b=>b.t);
+// 출판사와 제목이 시리즈 목록과 똑같으면 예스24를 기다리지 않고 바로 꽂아요
+for(const k in PSLOT)for(const t of PUB[k]){const slot=PSLOT[k];if(plain(t).length>2&&Object.values(SLOT[slot][1]).includes(t))place(t,{slot,n:0})}redraw()};
+last=j;use();const fresh=l.filter(b=>b.n&&!at(b.t,b.n)&&!asked.has(b.t+b.n)||!Y[b.t]&&!RAW.includes('\n'+b.t+'|')).slice(0,20);fresh.forEach(b=>asked.add(b.t+b.n));if(fresh.length){await Promise.all(fresh.map(meet));use()}}catch{}finally{busy=false;if(next){const n=next;next=null;sync(n)}}};
 records(sync);
 }</script><script src="fresh.js"></script></body></html>
