@@ -11,6 +11,7 @@ let cache = { at: 0, rows: null, wait: null };
 const found = new Map();
 
 async function query(env, id, props) {
+  if (!env.NOTION_TOKEN) throw new Error('NOTION_TOKEN 없음');
   const url = new URL(`https://api.notion.com/v1/data_sources/${id}/query`);
   for (const p of props) url.searchParams.append('filter_properties[]', p);
   const out = [];
@@ -18,10 +19,10 @@ async function query(env, id, props) {
   do {
     const r = await fetch(url, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${env.NOTION_TOKEN}`, 'Notion-Version': '2026-12-01', 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${env.NOTION_TOKEN.trim()}`, 'Notion-Version': '2026-12-01', 'Content-Type': 'application/json' },
       body: JSON.stringify({ page_size: 100, ...(cursor && { start_cursor: cursor }) }),
     });
-    if (!r.ok) throw new Error(`notion ${r.status}`);
+    if (!r.ok) throw new Error(`notion ${r.status} ${(await r.json().catch(() => ({}))).code || ''}`.trim());
     const d = await r.json();
     out.push(...d.results);
     cursor = d.has_more ? d.next_cursor : null;
@@ -69,9 +70,10 @@ const norm = s => s.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^\p{
 async function find(env, book) {
   const key = `${book.t}|${book.pub}`;
   if (found.has(key)) return found.get(key);
+  if (!env.YES24_KEY) throw new Error('YES24_KEY 없음');
   const url = new URL('https://apis.yes24.com/v1/goods/itemList');
   url.search = new URLSearchParams({ query: book.t.replace(/\(.*?\)/g, '').trim(), category: 'BOOK', pageSize: 30, detail: 'Y' });
-  const r = await fetch(url, { headers: { 'X-Api-Key': env.YES24_KEY } });
+  const r = await fetch(url, { headers: { 'X-Api-Key': env.YES24_KEY.trim() } });
   const d = await r.json();
   if (!d.success && d.errorCode !== 'SEARCH_001') throw new Error(`yes24 ${d.errorCode}`);
   const pubs = book.pub.split('/').map(norm).filter(Boolean);
@@ -102,7 +104,9 @@ export default {
       return send({ error: '없는 주소예요' }, 404);
     } catch (e) {
       console.error(e.message);
-      return send({ error: '지금은 기록을 읽지 못해요' }, 502);
+      // 원인 코드만 보내고 비밀 값이나 자세한 내용은 보내지 않습니다
+      const why = /^(notion \d+ ?\w*|yes24 \w+|\w+ 없음)$/.test(e.message) ? e.message : 'unknown';
+      return send({ error: '지금은 기록을 읽지 못해요', why }, 502);
     }
   },
 };
