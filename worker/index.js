@@ -60,8 +60,6 @@ export function toBook(page, names, author = new Map(), genre = new Map()) {
     now: state === '읽는중' ? 1 : 0,
     u: page.url,
     s: start ? day(start) : '',
-    // 읽는 중인 책은 예스24 표지라면 그 주소도 보냅니다
-    ...(state === '읽는중' && { y: /^https:\/\/image\.yes24\.com\//.test(fileUrl(p['책표지'])) ? fileUrl(p['책표지']) : '' }),
     d: end ? day(end) : day(start || page.created_time) + 's',
     pub: list('출판사', names).join('/'),
     a: list('저자', author),
