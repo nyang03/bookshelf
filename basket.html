@@ -19,7 +19,7 @@ h1 span{font-weight:400;font-size:13px;color:var(--sub);margin-left:4px}
 #pile button[hidden]{display:none}
 footer{flex:none;font-size:11px;color:var(--sub);padding:3px 4px}
 #card{position:absolute;left:8px;right:8px;z-index:2;padding:10px 12px;border-radius:10px;background:var(--panel);box-shadow:0 3px 14px #0003}#card[hidden]{display:none}
-#card button{min-height:32px;margin:0 0 0 12px;padding:0;border:0;background:none;color:var(--pink);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}#card p{margin:4px 0 0;font-size:13px;color:var(--sub)}
+#card button{min-height:32px;margin:0 10px 0 0;padding:0;border:0;background:none;color:var(--pink);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}#card p{margin:4px 0 0;font-size:13px;color:var(--sub)}
 #card b{display:block;font-size:15px;line-height:1.35}#card span{font-size:13px;color:var(--sub);margin-right:8px}
 a{color:var(--pink);font-size:13px}footer a{color:inherit;font-size:inherit}
 :focus-visible{outline:2px solid var(--pink);outline-offset:1px}
@@ -63,7 +63,7 @@ const fit=()=>{if(!L.length)return;const H=P.clientHeight-6,sum=(l,W)=>l.reduce(
 const seat=()=>{const r=open.e.getBoundingClientRect(),h=C.offsetHeight;C.style.top=Math.max(4,r.top-h-8>=4?r.top-h-8:Math.min(r.bottom+8,innerHeight-h-4))+'px'};
 const shut=()=>{if(!open)return;open.e.setAttribute('aria-expanded',false);open=null;C.hidden=true};
 const show=b=>{const same=open===b;shut();if(same)return;open=b;b.e.setAttribute('aria-expanded',true);
-  C.replaceChildren(el('b',b.t),el('span',b.a));if(b.id)C.append(el('a','예스24',{href:`https://www.yes24.com/Product/Goods/${b.id}`,target:'_blank',rel:'noopener'}));if(b.k&&!$('add').hidden)C.append(el('button','삭제',{type:'button',onclick:e=>drop(b,e.target)}));C.hidden=false;seat()};
+  C.replaceChildren(el('b',b.t),el('span',b.a));if(b.id)C.append(el('a','예스24',{href:`https://www.yes24.com/Product/Goods/${b.id}`,target:'_blank',rel:'noopener'}));if(b.k&&!$('add').hidden){const p=el('p');p.append(el('button','읽기 시작',{type:'button',onclick:e=>move(b,e.target,'/basket/read','만드는 중')}),el('button','삭제',{type:'button',onclick:e=>move(b,e.target,'/basket/out','삭제 중')}));C.append(p)}C.hidden=false;seat()};
 const draw=async d=>{const j=JSON.stringify(d);if(j===last)return;
   const next=await Promise.all(d.map(async(b,i)=>({...b,...await spine(b),o:[0,5,-4,2,-6,4,-1][i%7]})));
   last=j;shut();L=next;L.filter(b=>!b.m).forEach((b,i)=>b.c=TONE[i%5]);$('n').textContent=L.length?L.length+'권':'';
@@ -75,9 +75,10 @@ const ask=async(path,body)=>{let r;try{r=await fetch(LIVE+path,body&&{method:'PO
   const d=await r.json().catch(()=>({}));if(!r.ok)throw{message:d.error||'잠시 뒤에 다시 해 주세요.',code:r.status};return d};
 // 노션이 새 목록을 돌려줄 때까지는 여기서 바꾼 책탑을 그대로 보여줘요
 const put=async l=>{rest=Date.now()+75e3;try{localStorage.basket=JSON.stringify(l)}catch{}await draw(l)};
-// 삭제: 노션 휴지통으로 옮겨요
-const drop=async(b,e)=>{e.disabled=true;e.textContent='삭제 중';try{await ask('/basket/out',{k:b.k});await put(JSON.parse(last).filter(x=>x.k!==b.k))}
-  catch(x){e.textContent='삭제';e.disabled=false;if(open===b){C.querySelector('p')?.remove();C.append(el('p',x.message));seat()}}};
+// 읽기 시작은 도서DB에 책 페이지를 만들고, 삭제는 노션 휴지통으로 옮겨요. 둘 다 책탑에서 빠져요
+const move=async(b,e,to,doing)=>{const was=e.textContent,all=[...C.querySelectorAll('button')];all.forEach(x=>{x.disabled=true});e.textContent=doing;C.querySelector('.no')?.remove();
+  try{await ask(to,{k:b.k});await put(JSON.parse(last).filter(x=>x.k!==b.k))}
+  catch(x){e.textContent=was;all.forEach(x=>{x.disabled=false});if(open===b){C.append(el('p',x.message,{className:'no'}));seat()}}};
 const close=()=>{turn++;F.hidden=true;F.replaceChildren();$('add').focus()};
 const bar=(props,go,ok)=>{const f=el('form'),x=el('button','✕',{type:'button',ariaLabel:'닫기',onclick:close}),i=el('input',null,{autocomplete:'off',required:true,...props}),b=el('button',ok,{type:'submit'});f.append(x,el('b','책 담기'),i,b);i.style.gridRow=2;f.onsubmit=e=>{e.preventDefault();if(i.value.trim())go(i.value.trim(),i)};return[f,i]};
 const say=t=>el('p',t,{role:'status'});

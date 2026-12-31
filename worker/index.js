@@ -8,11 +8,13 @@
 //   GET /search?q=   책바구니에 담을 책을 예스24에서 찾기
 //   POST /basket      책바구니에 책 담기 (/search에서 찾은 책만, 하루 30권까지)
 //   POST /basket/out  책바구니에서 책 삭제 (노션 휴지통으로, 하루 20권까지)
+//   POST /basket/read 책바구니의 책을 읽는 중인 책으로 옮기기 (도서DB에 책 페이지를 만들고 책바구니에서 삭제)
 //   GET /cover?t=제목 노션 책표지 이미지로 이동 (예스24에 없는 책)
 const BOOKS = 'a2d0d87c-1961-4a64-b293-290661097502';
 const GENRES = 'fbcd1d15-09ee-4ee7-8f9f-ff712e533a38';
 const AUTHORS = '0d2a65c5-4347-4f00-9e84-80b73751722e';
 const PUBLISHERS = '4382500c-25a5-81cc-a269-000bb3d1af31';
+const YEARS = '6c0446d2-b771-4bf2-bfb3-57218cc07047';
 const BASKET = '44daedb7-3c20-4252-b3e3-a7ba22afd595';
 const ORIGIN = 'https://nyang03.github.io';
 const READ = ['완독', '추천', '재독'];
@@ -372,7 +374,7 @@ const mark = async (env, x) => {
   const enc = new TextEncoder(), key = await crypto.subtle.importKey('raw', enc.encode('basket:' + env.NOTION_TOKEN.trim()), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return [...new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(JSON.stringify([x.id, x.t, x.a, x.h]))))].map(n => n.toString(16).padStart(2, '0')).join('').slice(0, 32);
 };
-const DAILY = { search: 200, add: 30, out: 20 };
+const DAILY = { search: 200, add: 30, out: 20, read: 10 };
 async function spend(env, kind) {
   const key = `${kind}-${new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)}`, n = +(await env.SENTENCES.get(key)) || 0;
   if (n >= DAILY[kind]) return false;
@@ -438,6 +440,90 @@ async function takeOut(env, x) {
   return [{ k }, 200];
 }
 
+// 읽기 시작: 예스24 정보로 도서DB에 책 페이지를 만들고(기본 템플릿, 읽는중, 시작일자 오늘) 책바구니에서는 지웁니다
+const KINDS = [[/에세이/, '에세이'], [/인문/, '인문'], [/자기계발/, '자기계발'], [/경제|경영/, '경제/경영'], [/사회|정치/, '정치/사회'], [/과학/, '과학'], [/역사/, '역사'], [/예술/, '예술'], [/여행/, '여행'], [/만화/, '만화'], [/건강/, '건강'], [/소설|시|희곡/, '소설']];
+export function toFacts(x) {
+  const sort = (x.goodsSortNm || '').split('-').pop(), more = [x.title, x.subTitle, ...(x.series || []).map(s => s.seriesName)].join(' ');
+  const by = (x.author || '').split(/ (?:저|등저|글|원저|편저|공저)(?:\/|\s|$)/)[0];
+  return {
+    id: x.itemId, p: +x.pages || 0, pub: (x.publisher || '').trim(),
+    a: by.split(',').map(bare).filter(Boolean).slice(0, 4),
+    g: /소설\/시/.test(sort) && /시집|시선|시인선|의 시(?:\s|$)/.test(more) ? '시' : KINDS.find(k => k[0].test(sort))?.[1] || '',
+  };
+}
+async function facts(env, b) {
+  const ids = b.i.map(x => x[0]);
+  if (!ids.length) return null;
+  const url = new URL('https://apis.yes24.com/v1/goods/itemList');
+  url.search = new URLSearchParams({ query: b.t, category: 'BOOK', pageSize: 30, detail: 'Y' });
+  const d = await (await fetch(url, { headers: { 'X-Api-Key': env.YES24_KEY.trim() } })).json();
+  // 같은 책이 여러 판본이면 가장 많이 팔린 것으로 합니다
+  const [x] = (d.data?.items || []).filter(x => ids.includes(x.itemId)).sort((p, q) => (q.salePoint || 0) - (p.salePoint || 0));
+  return x ? toFacts(x) : null;
+}
+const post = (env, body) => notion('https://api.notion.com/v1/pages', {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${env.NOTION_TOKEN.trim()}`, 'Notion-Version': '2026-12-01', 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+const plain = s => norm(s).replace(/^도서출판|출판사$|출판$/g, '');
+// 저자, 출판사 이름에 맞는 줄을 찾고, 없으면 새로 만듭니다. 안 되면 그 칸만 비워 둡니다
+async function linked(env, db, names, add = true) {
+  const out = [];
+  try {
+    const rows = names.length ? await query(env, db, []) : [];
+    for (const name of names) {
+      const title = p => text(Object.values(p.properties).find(v => v.type === 'title' || v.title));
+      const hit = rows.find(p => norm(title(p)) === norm(name)) || rows.find(p => plain(name) && plain(title(p)) === plain(name));
+      if (hit) { out.push(hit.id); continue; }
+      if (!add) continue;
+      const r = await post(env, { parent: { type: 'data_source_id', data_source_id: db }, properties: { title: { title: [{ text: { content: name } }] } } });
+      if (r.ok) out.push((await r.json()).id); else console.error(`이름 만들기 ${r.status} ${(await r.text()).slice(0, 200)}`);
+    }
+  } catch (e) { console.error(e.message); }
+  return [...new Set(out)].map(id => ({ id }));
+}
+const making = new Set();
+async function readIt(env, x) {
+  const k = String(x?.k || ''), gone = [{ error: '책바구니에 없는 책이에요.' }, 404];
+  if (!/^[0-9a-f-]{32,36}$/.test(k)) return gone;
+  if (making.has(k)) return [{ error: '지금 만들고 있어요.' }, 409];
+  making.add(k);
+  try {
+    if (!(await query(env, BASKET, ['title'])).some(p => p.id === k)) return gone;
+    const b = (await inBasket(env)).find(b => b.k === k);
+    if (!b) return gone;
+    if (!await spend(env, 'read')) return [{ error: '오늘은 더 만들 수 없어요. 노션에서 추가해 주세요.' }, 429];
+    const f = await facts(env, b).catch(e => (console.error(e.message), null)) || { id: 0, p: 0, pub: '', a: b.a ? [b.a] : [], g: '' };
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const author = await linked(env, AUTHORS, f.a), pub = await linked(env, PUBLISHERS, f.pub ? [f.pub] : []);
+    const genre = await linked(env, GENRES, f.g ? [f.g] : [], false), year = await linked(env, YEARS, [today.slice(0, 4)], false);
+    const r = await post(env, {
+      parent: { type: 'data_source_id', data_source_id: BOOKS },
+      template: { type: 'default', timezone: 'Asia/Seoul' },
+      properties: {
+        '도서명': { title: [{ text: { content: b.t } }] },
+        '책크리스트': { select: { name: '읽는중' } },
+        '시작일자': { date: { start: today } },
+        ...(f.p && { '페이지': { number: f.p } }),
+        ...(f.id && { '책표지': { files: [{ type: 'external', name: '표지.jpg', external: { url: `https://image.yes24.com/goods/${f.id}/XL.jpg` } }] } }),
+        ...(author.length && { '저자': { relation: author } }),
+        ...(pub.length && { '출판사': { relation: pub } }),
+        ...(genre.length && { '분야': { relation: genre } }),
+        ...(year.length && { '연도': { relation: year } }),
+      },
+    });
+    if (!r.ok) { console.error(`책 만들기 ${r.status} ${(await r.text()).slice(0, 300)}`); return [{ error: '책 페이지를 만들지 못했어요. 잠시 뒤에 다시 해 주세요.' }, 502]; }
+    // 페이지가 만들어진 다음에만 책바구니에서 지웁니다
+    const t = await trash(env, k).catch(() => null);
+    if (!t?.ok) console.error(`책바구니에서 지우기 ${t?.status}`);
+    if (basket.out) { basket.out = basket.out.filter(b => b.k !== k); basket.at = Date.now() - 50e3; }
+    cache.at = 0;
+    nameCache.clear();
+    return [{ k, left: !t?.ok }, 200];
+  } finally { making.delete(k); }
+}
+
 export default {
   // 아무도 열지 않아도 5분마다 새로 적은 문장을 모읍니다
   async scheduled(event, env) {
@@ -450,7 +536,7 @@ export default {
       status,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': ORIGIN, 'Cache-Control': age ? `public, max-age=${age}` : 'no-store' },
     });
-    const change = req.method === 'POST' && { '/basket': putIn, '/basket/out': takeOut }[url.pathname];
+    const change = req.method === 'POST' && { '/basket': putIn, '/basket/out': takeOut, '/basket/read': readIt }[url.pathname];
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': ORIGIN, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } });
     if (req.method !== 'GET' && !change) return send({ error: '받지 않는 요청이에요' }, 405);
     try {
