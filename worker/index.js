@@ -24,6 +24,15 @@ let pages = [];
 let empty = [], filling = false, fillAfter = 0, fillStatus = 0;
 const tried = new Set();
 
+// 노션이 바쁘다고 하면(429, 5xx) 잠깐 쉬었다가 두 번까지 다시 부릅니다
+async function notion(url, init) {
+  for (let i = 0; ; i++) {
+    const r = await fetch(url, init);
+    // 새로 만드는 요청은 이미 만들어졌을 수도 있으니 429일 때만 다시 합니다
+    if (i > 1 || !(r.status === 429 || r.status >= 500 && !String(url).endsWith('/v1/pages'))) return r;
+    await new Promise(z => setTimeout(z, Math.min(3e3, 1e3 * (+r.headers.get('Retry-After') || 0) || 600 * (i + 1))));
+  }
+}
 async function query(env, id, props) {
   if (!env.NOTION_TOKEN) throw new Error('NOTION_TOKEN 없음');
   const url = new URL(`https://api.notion.com/v1/data_sources/${id}/query`);
@@ -31,7 +40,7 @@ async function query(env, id, props) {
   const out = [];
   let cursor;
   do {
-    const r = await fetch(url, {
+    const r = await notion(url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.NOTION_TOKEN.trim()}`, 'Notion-Version': '2026-12-01', 'Content-Type': 'application/json' },
       body: JSON.stringify({ page_size: 100, ...(cursor && { start_cursor: cursor }) }),
@@ -344,7 +353,7 @@ async function loadBasket(env) {
       if (d.success || d.errorCode === 'SEARCH_001') have[key(b)] = pick(b, d.data?.items || []);
     } catch (e) { console.error(e.message); }
   }));
-  if (todo.some(b => have[key(b)])) await env.SENTENCES.put(FOUND, JSON.stringify(have), { expirationTtl: 86400 });
+  if (todo.some(b => have[key(b)])) await env.SENTENCES.put(FOUND, JSON.stringify(have), { expirationTtl: 86400 }).catch(e => console.error(e.message));
   return l.map(b => { const f = have[key(b)] || { i: [] }; return { t: f.t || b.t, a: f.by || b.a, i: f.i }; });
 }
 function inBasket(env) {
@@ -366,7 +375,7 @@ const DAILY = { search: 200, add: 30 };
 async function spend(env, kind) {
   const key = `${kind}-${new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)}`, n = +(await env.SENTENCES.get(key)) || 0;
   if (n >= DAILY[kind]) return false;
-  await env.SENTENCES.put(key, String(n + 1), { expirationTtl: 2 * 86400 });
+  await env.SENTENCES.put(key, String(n + 1), { expirationTtl: 2 * 86400 }).catch(e => console.error(e.message));
   return true;
 }
 const bare = s => String(s || '').replace(/\[.*?\]|\(.*?\)/g, '').replace(/[_\s]+/g, ' ').trim();
@@ -390,12 +399,13 @@ async function search(env, q) {
 async function putIn(env, x) {
   if (typeof x?.sig !== 'string' || x.sig !== await mark(env, x)) return [{ error: '다시 찾아서 담아 주세요.' }, 400];
   const { t, a } = x;
-  const read = await books(env), now = await loadBasket(env);
+  // 저장해 둔 목록으로 확인해서, 노션이 바빠도 담을 수 있게 합니다
+  const [read, now] = await Promise.all([cache.rows || kept(env).then(l => l || books(env)), (async () => inBasket(env))().catch(() => null)]);
   // 읽은 책은 책탑에서 숨기니 담지 않습니다
   if (read.some(b => alike(t, b.t) >= 0.9 && wrote(a, b.a.join(' ')))) return [{ error: '이미 책장에 있는 책이에요.' }, 409];
-  if ([...now, ...(basket.out || [])].some(b => norm(b.t) === norm(t))) return [{ error: '이미 책바구니에 있어요.' }, 409];
+  if (now?.some(b => norm(b.t) === norm(t))) return [{ error: '이미 책바구니에 있어요.' }, 409];
   if (!await spend(env, 'add')) return [{ error: '오늘은 더 담을 수 없어요. 내일 다시 해 주세요.' }, 429];
-  const r = await fetch('https://api.notion.com/v1/pages', {
+  const r = await notion('https://api.notion.com/v1/pages', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.NOTION_TOKEN.trim()}`, 'Notion-Version': '2026-12-01', 'Content-Type': 'application/json' },
     body: JSON.stringify({ parent: { type: 'data_source_id', data_source_id: BASKET }, properties: { title: { title: [{ text: { content: a ? `${t}_${a}` : t } }] } } }),
@@ -404,6 +414,7 @@ async function putIn(env, x) {
     console.error(`담기 ${r.status} ${(await r.text()).slice(0, 200)}`);
     return [{ error: r.status === 403 ? "노션 연결에 '콘텐츠 입력' 권한이 필요해요." : '노션에 담지 못했어요. 잠시 뒤에 다시 해 주세요.' }, 502];
   }
+  if (!now) return [{ list: null }, 200];
   const list = [...now, { t, a, i: [[x.id, x.h]] }];
   basket.out = list; basket.at = Date.now() - 50e3; // 10초 뒤에 노션에서 다시 읽습니다
   return [{ list }, 200];
