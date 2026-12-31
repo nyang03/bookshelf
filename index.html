@@ -110,7 +110,7 @@ const put=m=>Object.values(m).filter(t=>by.has(t))
 // 노션 페이지 스크롤이 책꽂이에 걸리지 않게, 언제나 한 화면에 맞춰요.
 // 책 크기를 조금씩 줄여 보고, 그래도 넘치면 책장을 여러 장으로 나눠 ← →로 넘겨요
 const FIT=new Set(['mine','author','genre']); // 책 크기를 줄여 맞추는 탭
-let MR=150,JR=104,page=0,pages=1;
+let MR=150,JR=110,page=0,pages=1;
 const rows=()=>[...document.querySelectorAll('.row')];
 const show=n=>{page=n;$('pt').textContent=`${n+1} / ${pages}`;rows().forEach(r=>{r.hidden=r.pg!==n});$('shelf').querySelectorAll('section').forEach(s=>{s.hidden=!s.querySelector('.row:not([hidden])')})};
 // 제목 위 여백은 앞 줄의 아래 여백과 겹쳐요
@@ -119,19 +119,21 @@ const split=()=>{const S=[...$('shelf').querySelectorAll('section')],m=S.map(s=>
 $('pg').hidden=false;S.forEach(s=>{s.hidden=true});const room=innerHeight-main.offsetHeight-8;let n=0,x=0,cut=0;
 S.forEach((s,i)=>{let head=m[i][0];const all=m[i][1].reduce((p,c)=>p+c,head);if(all>room)cut++;else if(x&&x+all>room){n++;x=0} // 한 장에 들어가는 묶음은 나누지 않아요
 s.querySelectorAll('.row').forEach((r,k)=>{const h=m[i][1][k];if(x&&x+head+h>room){n++;x=0;head=m[i][0]}r.pg=n;x+=head+h;head=0})});pages=n+1;$('pg').hidden=pages<2;show(0);return !cut};
-let NR=110,CR=104; // 민음사와 창비시선 책 높이
+let NR=115,CR=104; // 민음사와 창비시선 책 높이
+// 컴퓨터에서는 정해 둔 높이를 그대로 지키고, 넘치면 여러 장으로 나눠요. 휴대폰과 아이패드에서만 칸에 맞춰 줄여요
+const SET={minumsa:()=>{NR=115},moonji:()=>{JR=110},author:()=>{MR=112}},PC=()=>innerWidth>=700&&matchMedia('(pointer:fine)').matches;
 // 전집 하나가 한 장에 다 보이는지 봐요
 const whole=()=>{if(paint())return true;split();return[...$('shelf').querySelector('section').querySelectorAll('.row')].every(r=>r.pg===0)};
 // '내가 읽은 책'은 칸에 맞는 크기를 고른 뒤 5만큼 더 낮게 보여줘요
 let LESS=0;
 function draw(){LESS=0;size();if(tab==='mine'&&flat.length){LESS=5;pages=1;if(!paint())split()}}
-function size(){pages=1;let ok;
+function size(){pages=1;let ok;if(SET[tab]&&PC()){SET[tab]();if(!paint()&&flat.length)split();return}
 // 민음사와 창비는 전집이 한 장에 다 보이게 책을 조금씩 줄여요. 80까지 줄여도 안 되면(휴대폰) 원래 크기로 여러 장에 나눠요
-if(tab==='minumsa'){for(NR=110;NR>=80;NR-=2)if(whole())return;for(NR=110;NR>=102;NR-=2){if(paint())return;split();if(rows().filter(r=>r.pg===0).length>3)return}NR=110;paint();split();return}
+if(tab==='minumsa'){for(NR=115;NR>=80;NR-=2)if(whole())return;for(NR=115;NR>=102;NR-=2){if(paint())return;split();if(rows().filter(r=>r.pg===0).length>3)return}NR=115;paint();split();return}
 if(tab==='changbi'){for(CR=104;CR>=80;CR-=2)if(whole())return;CR=104}
 // 문학과지성 시인선은 권수가 많아서, 한 장에 다 보이게 높이를 줄여요
-if(tab==='moonji'){for(JR=104;JR>=32;JR-=4)if(paint())return;JR=104}
-for(MR of[150,140,130,120,110])if((ok=paint())||!FIT.has(tab))break;
+if(tab==='moonji'){for(JR=110;JR>=32;JR-=4)if(paint())return;JR=110}
+for(MR of tab==='author'?[112]:[150,140,130,120,110])if((ok=paint())||!FIT.has(tab))break;
 if(ok||!flat.length)return;
 // 한 해나 한 분야의 책은 한 장에 모이게, 필요하면 책을 조금 더 줄여요
 const S=[150,140,130,120,110,100,90,80];
@@ -140,7 +142,7 @@ if(tab==='genre')for(MR of S){paint();if(split()&&Array.from({length:pages-1},(_
 // 내가 읽은 책은 한 장에 세 해가 보이는 크기를 먼저 찾아요. 휴대폰처럼 좁으면 아래에서 한 해씩이라도 모아요
 if(tab==='mine')for(MR=150;MR>=70;MR-=2){paint();if(split()&&Array.from({length:pages-1},(_,i)=>new Set(rows().filter(r=>r.pg===i).map(r=>r.parentNode)).size).every(n=>n>2))return}
 if(tab==='mine'||tab==='genre')for(MR of S){paint();if(split())return}
-if(FIT.has(tab)){MR=150;paint()}split()}
+if(FIT.has(tab)){MR=tab==='author'?112:150;paint()}split()}
 const turn=d=>{if(pages<2)return;shut();show((page+d+pages)%pages)};
 $('pp').onclick=()=>turn(-1);$('pn').onclick=()=>turn(1);
 function paint(){shut();$('pg').hidden=true;flat=[];$('shelf').replaceChildren();$('shelf').classList.toggle('mine',tab==='mine');$('tools').hidden=tab!=='mine';
@@ -162,7 +164,7 @@ if(tab==='minumsa'){const n=put(MIN).length+put(YJ).length;sum(n,'권을 민음�
 const l=pub('minumsa').filter(b=>![...Object.values(MIN),...Object.values(YJ)].includes(b.t));group('그 밖에 읽은 민음사 책',l.length+'권',l);
 }
 if(tab==='changbi'){const n=[...put(CB),...put(SY)],l=pub('changbi').filter(b=>!n.includes(b.t));sum(n.length,'권을 창비 시리즈에 꽂았어요');group('창비시선',`1~${SIZE.cb}번`,slots(SIZE.cb,CB,CBU),CR);group('소설Y',`${SIZE.sy}권`,slots(SIZE.sy,SY,SYU).map(b=>({...b,no:0})),CR);group('그 밖에 읽은 창비 책',l.length+'권',l);}
-if(tab==='wisdom'){const n=put(WP),l=pub('wisdom').filter(b=>!n.includes(b.t));sum(n.filter(t=>by.get(t).read).length,'권을 위픽에서 읽었어요');group('위픽',`1~${SIZE.wp}번`,slots(SIZE.wp,WP,WPU),104);group('그 밖에 읽은 위즈덤하우스 책',l.length+'권',l);}
+if(tab==='wisdom'){const n=put(WP),l=pub('wisdom').filter(b=>!n.includes(b.t));sum(n.filter(t=>by.get(t).read).length,'권을 위픽에서 읽었어요');group('위픽',`1~${SIZE.wp}번`,slots(SIZE.wp,WP,WPU),115);group('그 밖에 읽은 위즈덤하우스 책',l.length+'권',l);}
 const poem=(k,name,n,m,u,who)=>{const read=put(m),l=pub(k).filter(b=>!read.includes(b.t));sum(read.length,`권을 ${name}에 꽂았어요`);group(name,`1~${n}번`,slots(n,m,u),k==='moonji'?JR:104);if(l.length)group(`그 밖에 읽은 ${who} 책`,l.length+'권',l);};
 if(tab==='munhak')poem('munhak','문학동네시인선',SIZE.md,MD,MDU,'문학동네');
 if(tab==='moonji')poem('moonji','문학과지성 시인선',SIZE.mj,MJ,MJU,'문학과지성사');
