@@ -25,7 +25,7 @@ header button{width:44px;height:44px;color:var(--pink);font-size:18px}header but
 .d.m a{width:58%;margin:0 -8%}.d.m img{width:100%;box-shadow:0 0 5px #0006}
 /* 읽은 기간 테이프: 날짜 칸 위를 가로지르는 반투명 단색 */
 .ov{grid-column:1/-1;grid-row:1;position:relative;pointer-events:none;z-index:3;overflow:hidden}
-.tp{--st:min(22px,(100% - 20px)/var(--n));position:absolute;height:20px;line-height:21px;padding:0 9px;font-size:11px;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;pointer-events:auto;background:var(--c);color:#2b2226;text-shadow:0 0 3px #fffc,0 0 3px #fffc;text-decoration:none;clip-path:polygon(0 0,100% 0,calc(100% - 2px) 50%,100% 100%,0 100%,2px 50%)}
+.tp{--st:min(22px,(100% - 20px)/var(--n));position:absolute;height:20px;line-height:21px;padding:0 9px;font-size:11px;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;pointer-events:auto;background:var(--c);color:light-dark(#2b2226,#fff);text-shadow:0 0 3px light-dark(#fffc,#000c),0 0 3px light-dark(#fffc,#000c);text-decoration:none;clip-path:polygon(0 0,100% 0,calc(100% - 2px) 50%,100% 100%,0 100%,2px 50%)}
 .tp.s{padding:0}
 #y{display:flex;align-items:flex-end;gap:4px;margin-top:10px;height:84px}
 #y button{flex:1;padding:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:11px;color:var(--sub)}
@@ -58,11 +58,10 @@ const cover=b=>{const a=link(b),id=Y[b.t]?.[0],from=[id&&`https://image.yes24.co
 const draw=()=>{const a=of(y,m),n=new Date(y,m,0).getDate(),f=new Date(y,m-1,1).getDay(),T=today(),A=ymd(y,m,1),Z=ymd(y,m,n);
   $('h').textContent=`${y}년 ${m}월`;
   $('s').replaceChildren(a.length?`${a.length}권 · ${a.reduce((n,b)=>n+(b.p||0),0).toLocaleString()}쪽 · 표지 `:'다 읽은 책이 없는 달이에요 · 표지 ',el('a','예스24',{href:'https://www.yes24.com',target:'_blank',rel:'noopener'}));
-  // 이틀 넘게 읽은 책과 지금 읽는 책의 기간. 한 줄에 겹치지 않게 나눠 붙여요
-  const tapes=l.filter(b=>b.s&&(b.now||b.d.length===6)).map(b=>({b,s:b.s,e:b.d.length===6?b.d:T,open:b.d.length!==6})).filter(t=>(t.s<t.e||t.open&&t.s===t.e)&&t.s<=Z&&t.e>=A).sort((p,q)=>p.s.localeCompare(q.s)||p.e.localeCompare(q.e));
+  // 날을 넘겨 읽은 책의 기간. 하루만 읽은 책은 표지만 보여줘요. 한 줄에 겹치지 않게 나눠 붙여요
+  const tapes=l.filter(b=>b.s&&(b.now||b.d.length===6)).map(b=>({b,s:b.s,e:b.d.length===6?b.d:T,open:b.d.length!==6})).filter(t=>t.s<t.e&&t.s<=Z&&t.e>=A).sort((p,q)=>p.s.localeCompare(q.s)||p.e.localeCompare(q.e));
   tapes.forEach((t,i)=>{t.k=i%5;
-    t.from=t.s<A?0:(f+ +t.s.slice(4)-1)*2+1;t.to=t.e>Z?(f+n)*2:(f+ +t.e.slice(4)-1)*2+(t.open?2:1);if(t.s<A)t.from=f*2;
-    if(t.open&&t.s===t.e)t.from--}); // 오늘 읽기 시작한 책은 한 칸을 다 써서 제목이 보이게 해요
+    t.from=t.s<A?0:(f+ +t.s.slice(4)-1)*2+1;t.to=t.e>Z?(f+n)*2:(f+ +t.e.slice(4)-1)*2+(t.open?2:1);if(t.s<A)t.from=f*2});
   const out=[el('div',null,{className:'wk'})];out[0].append(...[...'일월화수목금토'].map(x=>el('div',x,{className:'w'})));
   for(let w=0;w*7<f+n;w++){const r=el('div',null,{className:'wk'}),lanes=[];
     for(let i=0;i<7;i++){const d=w*7+i-f+1;if(d<1||d>n)continue;const k=ymd(y,m,d),bs=a.filter(b=>b.d===k),e=el('div',null,{className:`d ${bs.length?'on':'x'}${bs.length>1?' m':''}${k===T?' t':''}`});
@@ -71,7 +70,7 @@ const draw=()=>{const a=of(y,m),n=new Date(y,m,0).getDate(),f=new Date(y,m-1,1).
     for(const t of tapes){const p=Math.max(t.from,w*14)-w*14,q=Math.min(t.to,w*14+14)-w*14;if(q<=p)continue;
       let n=lanes.findIndex(x=>x<=p);if(n<0)n=lanes.length;lanes[n]=q;
       const e=link(t.b,{className:'tp'+(q-p<2?' s':''),textContent:q-p<2?'':t.b.t+(t.open?' 읽는 중':'')});
-      e.ariaLabel=`${t.b.t} 읽은 기간`;e.style.cssText=`left:${p*u}%;width:${(q-p)*u}%;top:calc(min(52%,100% - var(--st)*var(--n)) + var(--st)*${n});--c:${TAPE[Math.floor(m%12/3)][t.k]}a6;transform:rotate(${q-p>6?-.25:-.9}deg)`;ov.append(e)}
+      e.ariaLabel=`${t.b.t} 읽은 기간`;e.style.cssText=`left:${p*u}%;width:${(q-p)*u}%;top:calc(min(52%,100% - var(--st)*var(--n)) + var(--st)*${n});--c:${TAPE[Math.floor(m%12/3)][t.k]}73;transform:rotate(${q-p>6?-.25:-.9}deg)`;ov.append(e)}
     ov.style.setProperty('--n',lanes.length); // 칸 높이는 그대로 두고, 테이프가 많으면 간격을 좁혀요
     r.append(ov);
     out.push(r)}
