@@ -158,7 +158,8 @@ async function keep(env, rows) {
   } catch (e) { console.error(e.message); }
 }
 
-function books(env, ctx) {
+// 저장해 둔 목록을 바로 돌려줄 때도 언제나 약속(Promise)으로 돌려줍니다
+async function books(env, ctx) {
   if (cache.rows && Date.now() - cache.at < FRESH) return cache.rows;
   // 동시에 여러 명이 열어도 노션은 한 번만 읽습니다
   cache.wait ||= load(env)
@@ -359,7 +360,7 @@ async function loadBasket(env) {
   if (todo.some(b => have[key(b)])) await env.SENTENCES.put(FOUND, JSON.stringify(have), { expirationTtl: 86400 }).catch(e => console.error(e.message));
   return l.map(b => { const f = have[key(b)] || { i: [] }; return { t: f.t || b.t, a: f.by || b.a, i: f.i, k: b.k }; });
 }
-function inBasket(env) {
+async function inBasket(env) {
   if (basket.out && Date.now() - basket.at < 60e3) return basket.out;
   basket.wait ||= loadBasket(env)
     .then(out => { basket.out = out; basket.at = Date.now(); return out; })
@@ -403,7 +404,7 @@ async function putIn(env, x) {
   if (typeof x?.sig !== 'string' || x.sig !== await mark(env, x)) return [{ error: '다시 찾아서 담아 주세요.' }, 400];
   const { t, a } = x;
   // 저장해 둔 목록으로 확인해서, 노션이 바빠도 담을 수 있게 합니다
-  const [read, now] = await Promise.all([cache.rows || kept(env).then(l => l || books(env)), (async () => inBasket(env))().catch(() => null)]);
+  const [read, now] = await Promise.all([cache.rows || kept(env).then(l => l || books(env)), inBasket(env).catch(() => null)]);
   // 읽은 책은 책탑에서 숨기니 담지 않습니다
   if (read.some(b => alike(t, b.t) >= 0.9 && wrote(a, b.a.join(' ')))) return [{ error: '이미 책장에 있는 책이에요.' }, 409];
   if (now?.some(b => norm(b.t) === norm(t))) return [{ error: '이미 책바구니에 있어요.' }, 409];
