@@ -9,7 +9,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Gothic A1","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
-main{max-width:1000px;margin:auto;padding:20px 16px 16px}
+main{padding:20px 16px 16px}
 h1{font-size:28px;font-weight:800;line-height:1.1;margin:0 0 12px}
 h2{font-size:17px;margin:26px 0 8px;display:flex;justify-content:space-between;gap:12px}h2 span{font-weight:400;font-size:14px;color:var(--sub)}
 button,input{font:inherit;color:inherit}
@@ -84,7 +84,7 @@ const slots=(n,m={},u={},yy={})=>Array.from({length:n},(_,i)=>by.has(m[i+1])?{..
 const T=[['mine','내가 읽은 책'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스'],['munhak','문학동네'],['moonji','문학과지성'],['author','작가별'],['genre','분야별']];
 let tab='mine',life=false,q='',flat=[],cur=-1;
 let R=150;
-const ht=b=>b.blank?R*.93:R*Math.min(1,Math.max(.74,b.v[2]/225)),w=b=>Math.max(b.blank&&R<104?3:4,Math.round(ht(b)/400*(b.blank?b.w:b.v[1]||13+Math.min(b.p||200,900)/18)*10)/10);
+const ht=b=>b.blank?R*.93:R*Math.min(1,Math.max(.74,b.v[2]/225)),w=b=>Math.max(b.blank&&R<104?3:4,Math.round((b.blank?Math.min(ht(b),97):ht(b))/400*(b.blank?b.w:b.v[1]||13+Math.min(b.p||200,900)/18)*10)/10);
 const fg=c=>{const n=parseInt(c.slice(1),16);return(n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>150?'#222':'#fff'};
 function spine(b){const e=document.createElement('button');e.style.width=w(b)+'px';e.style.height=ht(b)+'px';if(!b.blank){e.className=b.read?'bk':'bk half';e.style.setProperty('--c',b.v[3]);if(tab==='moonji'&&b.no&&cover(b)){
 // 문학과지성 시인선은 책등이 희어서, 표지에서 바탕색과 테두리 색이 보이는 세로 띠를 입혀요
@@ -140,7 +140,7 @@ const l=[...m].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0],'ko'
 if(B.some(b=>b.g.length)){sum(l.filter(x=>x[0]!=='분야 없음').length,'개 분야를 읽었어요');for(const[n,bs]of l.filter(x=>x[1].length>=10))group(n,bs.length+'권',bs,MR);
 const few=l.filter(x=>x[1].length<10);if(few.length)authors('그 밖의 분야',few.length+'개',few,MR)}
 else{sum('','');note('분야 기록을 불러오는 중이에요.')}}
-if(tab==='minumsa'){const n=put(MIN).length+put(YJ).length;sum(n,'권을 민음사 시리즈에 꽂았어요');group('세계문학전집',`1~${SIZE.min}번`,slots(SIZE.min,MIN,MINU,MINY),104);group('오늘의 젊은 작가',`1~${SIZE.yj}번`,slots(SIZE.yj,YJ,YJU),104);
+if(tab==='minumsa'){const n=put(MIN).length+put(YJ).length;sum(n,'권을 민음사 시리즈에 꽂았어요');group('세계문학전집',`1~${SIZE.min}번`,slots(SIZE.min,MIN,MINU,MINY),innerWidth<600?130:170);group('오늘의 젊은 작가',`1~${SIZE.yj}번`,slots(SIZE.yj,YJ,YJU),innerWidth<600?130:170);
 const l=pub('minumsa').filter(b=>![...Object.values(MIN),...Object.values(YJ)].includes(b.t));group('그 밖에 읽은 민음사 책',l.length+'권',l);
 }
 if(tab==='changbi'){const n=[...put(CB),...put(SY)],l=pub('changbi').filter(b=>!n.includes(b.t));sum(n.length,'권을 창비 시리즈에 꽂았어요');group('창비시선',`1~${SIZE.cb}번`,slots(SIZE.cb,CB,CBU),104);group('소설Y',`${SIZE.sy}권`,slots(SIZE.sy,SY,SYU).map(b=>({...b,no:0})),104);group('그 밖에 읽은 창비 책',l.length+'권',l);}
