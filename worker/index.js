@@ -3,11 +3,13 @@
 //   GET /find?t=제목  목록에 있는 책의 예스24 정보 (상품 번호, 책 높이, 시리즈)
 //   GET /sentences    책 페이지의 '문장 수집' 표에서 모은 모든 문장 (문장 서랍)
 //   GET /quotes       그중 분홍색으로 칠한 문장에서 무작위로 고른 것 (메인 카드)
+//   GET /basket       책바구니에 담아 둔 책 (책탑)
 //   GET /cover?t=제목 노션 책표지 이미지로 이동 (예스24에 없는 책)
 const BOOKS = 'a2d0d87c-1961-4a64-b293-290661097502';
 const GENRES = 'fbcd1d15-09ee-4ee7-8f9f-ff712e533a38';
 const AUTHORS = '0d2a65c5-4347-4f00-9e84-80b73751722e';
 const PUBLISHERS = '4382500c-25a5-81cc-a269-000bb3d1af31';
+const BASKET = '44daedb7-3c20-4252-b3e3-a7ba22afd595';
 const ORIGIN = 'https://nyang03.github.io';
 const READ = ['완독', '추천', '재독'];
 const FRESH = 20e3; // 노션을 다시 읽기까지 기다리는 시간
@@ -247,6 +249,50 @@ async function find(env, book) {
   return out;
 }
 
+// 책바구니에는 '제목_저자'만 손으로 적혀 있어서, 띄어쓰기나 오타가 조금 달라도 같은 책으로 봅니다
+const only = (t, s) => /[가-힣]/.test(t) ? norm(s).replace(/[a-z]/g, '') : norm(s);
+const pairs = s => new Set(Array.from({ length: Math.max(1, s.length - 1) }, (_, i) => s.slice(i, i + 2)));
+export function alike(a, b) {
+  const x = pairs(only(a, a)), y = pairs(only(a, b));
+  return 2 * [...x].filter(k => y.has(k)).length / (x.size + y.size);
+}
+const wrote = (a, by) => !a || !by || a.split(/\s+/).map(norm).some(w => w.length > 1 && norm(by).includes(w.slice(0, 2)));
+export function pick({ t, a }, items) {
+  const l = items.filter(x => !/세트|시리즈$/.test(x.title) && wrote(a, x.author)).map(x => [Math.round(alike(t, x.title) * 20), x]).sort((x, y) => y[0] - x[0]);
+  // 책등 사진이 없는 판본도 있어서, 제목이 똑같이 비슷한 판본을 셋까지 보냅니다
+  return l.length && l[0][0] >= 9 ? { by: l[0][1].author.split(/ (?:저|등저|글|원저|편저|공저)(?:\/|\s|$)/)[0], t: l[0][1].title.replace(/\[.*?\]|\(.*?\)/g, '').trim(), i: l.filter(x => x[0] === l[0][0]).slice(0, 3).map(x => [x[1].itemId, x[1].length >= 120 && x[1].length <= 320 ? x[1].length : 210]) } : { i: [] };
+}
+let basket = { at: 0, out: null, wait: null };
+const FOUND = 'basket-1';
+async function loadBasket(env) {
+  const [rows, read] = await Promise.all([query(env, BASKET, ['title']), books(env)]);
+  const l = rows.sort((x, y) => x.created_time < y.created_time ? -1 : 1).map(x => {
+    const [t, ...a] = text(Object.values(x.properties).find(v => v.title)).split('_');
+    return { t: t.trim(), a: a.join(' ').trim() };
+  }).filter(b => b.t && !read.some(x => norm(x.t) === norm(b.t) && wrote(b.a, x.a.join(' ')))); // 책장으로 옮긴 책은 뺍니다
+  // 예스24에서 찾은 상품 번호는 하루만 기억합니다
+  const have = (await env.SENTENCES.get(FOUND, 'json')) || {}, key = b => `${b.t}_${b.a}`;
+  const todo = l.filter(b => !have[key(b)]).slice(0, 25);
+  await Promise.all(todo.map(async b => {
+    const url = new URL('https://apis.yes24.com/v1/goods/itemList');
+    url.search = new URLSearchParams({ query: b.t, category: 'BOOK', pageSize: 30, detail: 'Y' });
+    try {
+      const d = await (await fetch(url, { headers: { 'X-Api-Key': env.YES24_KEY.trim() } })).json();
+      if (d.success || d.errorCode === 'SEARCH_001') have[key(b)] = pick(b, d.data?.items || []);
+    } catch (e) { console.error(e.message); }
+  }));
+  if (todo.some(b => have[key(b)])) await env.SENTENCES.put(FOUND, JSON.stringify(have), { expirationTtl: 86400 });
+  return l.map(b => { const f = have[key(b)] || { i: [] }; return { t: f.t || b.t, a: f.by || b.a, i: f.i }; });
+}
+function inBasket(env) {
+  if (basket.out && Date.now() - basket.at < 60e3) return basket.out;
+  basket.wait ||= loadBasket(env)
+    .then(out => { basket.out = out; basket.at = Date.now(); return out; })
+    .catch(e => { if (!basket.out) throw e; basket.at = Date.now() - 30e3; return basket.out; })
+    .finally(() => { basket.wait = null; });
+  return basket.wait;
+}
+
 export default {
   // 아무도 열지 않아도 5분마다 새로 적은 문장을 모읍니다
   async scheduled(event, env) {
@@ -271,6 +317,7 @@ export default {
         if (empty.length) ctx.waitUntil(fillCovers(env));
         return send(rows);
       }
+      if (url.pathname === '/basket') return send(await inBasket(env));
       if (url.pathname === '/quotes' || url.pathname === '/sentences') {
         const out = await (url.pathname === '/quotes' ? quotes : sentences)(env);
         ctx.waitUntil(collect(env));
