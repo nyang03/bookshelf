@@ -3,6 +3,7 @@
 //   GET /find?t=제목  목록에 있는 책의 예스24 정보 (상품 번호, 책 높이, 시리즈)
 //   GET /sentences    책 페이지의 '문장 수집' 표에서 모은 모든 문장 (문장 서랍)
 //   GET /quotes       그중 분홍색으로 칠한 문장에서 무작위로 고른 것 (메인 카드)
+//   GET /page?id=    책 한 권의 정보와 모은 문장 (책을 누르면 뜨는 창)
 //   GET /basket       책바구니에 담아 둔 책 (책탑)
 //   GET /cover?t=제목 노션 책표지 이미지로 이동 (예스24에 없는 책)
 const BOOKS = 'a2d0d87c-1961-4a64-b293-290661097502';
@@ -359,6 +360,14 @@ export default {
         const rows = await books(env, ctx);
         if (empty.length) ctx.waitUntil(fillCovers(env));
         return send(rows);
+      }
+      if (url.pathname === '/page') {
+        // 저장해 둔 것만 읽어서 노션을 기다리지 않고 바로 보냅니다
+        const id = url.searchParams.get('id') || '', bare = s => s.replaceAll('-', '');
+        const [rows, have] = await Promise.all([cache.rows || kept(env).then(l => l || books(env, ctx)), stored(env)]);
+        const b = /^[0-9a-f]{32}$/.test(id) && rows.find(x => x.u.endsWith(id));
+        if (!b) return send({ error: '목록에 없는 책이에요' }, 404);
+        return send({ b, l: have[Object.keys(have).find(k => bare(k) === id)]?.l || [] });
       }
       if (url.pathname === '/basket') return send(await inBasket(env));
       if (url.pathname === '/quotes' || url.pathname === '/sentences') {
