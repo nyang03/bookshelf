@@ -42,8 +42,7 @@ let S=[],info=new Map(),tab='all',q='',shown=STEP,last='',cols=0;
 const plain=s=>s.toLowerCase().replace(/\s+/g,'');
 const img=t=>{const id=Y[t]?.[0],from=[id&&`https://image.yes24.com/goods/${id}/L`,info.get(t)?.c&&`${LIVE}/cover?t=${encodeURIComponent(t)}`].filter(Boolean),i=el('img',null,{alt:'',loading:'lazy'});
   i.onerror=()=>{const u=from.shift();if(u)i.src=u;else i.remove()};i.onerror();return i};
-// 문장 페이지 위에 책 페이지를 팝업으로 열어요
-const link=(e,u)=>u?toBook(e,u,'4472500c25a581039f6ded1224c6e8aa'):e;
+const link=(e,u)=>u?toBook(e,u):e;
 const hit=()=>{const k=plain(q);return S.filter(x=>(tab==='all'||tab==='book'||(tab==='pink'?x.h:x.g.includes(tab.slice(2))))&&(!k||plain(x.q).includes(k)||plain(x.t).includes(k)))};
 const width=()=>Math.max(1,Math.min(3,Math.floor(G.clientWidth/270)));
 const draw=()=>{const l=hit();cols=width();
