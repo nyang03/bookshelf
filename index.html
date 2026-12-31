@@ -136,7 +136,9 @@ function size(){pages=1;let ok;if(SET[tab]&&PC()){SET[tab]();if(!paint()&&flat.l
 // 민음사와 창비는 전집이 한 장에 다 보이게 책을 조금씩 줄여요. 80까지 줄여도 안 되면(휴대폰) 원래 크기로 여러 장에 나눠요
 if(tab==='minumsa'){for(NR=115;NR>=80;NR-=2)if(whole())return;for(NR=115;NR>=102;NR-=2){if(paint())return;split();if(rows().filter(r=>r.pg===0).length>3)return}NR=115;paint();split();return}
 if(tab==='changbi'){for(CR=104;CR>=80;CR-=2)if(whole())return;CR=104}
-// 문학과지성 시인선은 권수가 많아서, 110부터 줄여 가며 한 장에 다 보이는 가장 큰 높이를 골라요. 컴퓨터도 같아요
+// 문학과지성 시인선은 권수가 많아서, 110부터 줄여 가며 한 장에 다 보이는 가장 큰 높이를 골라요. 컴퓨터도 같아요.
+// 휴대폰에서는 110 그대로 여러 장으로 나누고, 읽은 책이 있는 장부터 보여줘요
+if(tab==='moonji'&&innerWidth<500){JR=110;if(!paint()&&flat.length){split();const r=rows().find(r=>r.querySelector('.bk'));if(r)show(r.pg)}return}
 if(tab==='moonji'){for(JR=110;JR>=32;JR-=4)if(paint()){while(JR<110){JR++;if(!paint()){JR--;paint();break}}return}JR=110}
 for(MR of tab==='author'?[112]:[150,140,130,120,110])if((ok=paint())||!FIT.has(tab))break;
 if(ok||!flat.length)return;
