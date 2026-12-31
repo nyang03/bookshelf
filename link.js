@@ -13,18 +13,19 @@ const day=s=>s&&`20${s.slice(0,2)}.${s.slice(2,4)}.${s.slice(4,6)}`;
 let box=null,back=null,turn=0;const seen=new Map();
 const shut=()=>{if(!box)return;box.remove();box=null;turn++;back?.focus({preventScroll:true})};
 const style=()=>{if(document.getElementById('pagecss'))return;document.head.append(el('style',`
-#page{position:fixed;inset:0;z-index:50;background:#0006;color:light-dark(#22201e,#eeeae6);font-size:15px;line-height:1.5;text-align:left}
+#page{position:fixed;inset:0;z-index:50;background:#0006;color:light-dark(#22201e,#eeeae6);font-size:14px;line-height:1.45;text-align:left}
 #page>div{position:absolute;left:50%;translate:-50% 0;width:min(640px,100% - 16px);max-height:min(620px,100% - 16px);overflow-y:auto;overscroll-behavior:contain;background:light-dark(#fff,#202020);border-radius:12px;box-shadow:0 8px 40px #0005;padding:0 20px 20px;outline:0}
 #page nav{position:sticky;top:0;display:flex;gap:4px;margin:0 -12px;background:inherit;z-index:1}
 #page nav>*{min-height:44px;padding:0 8px;border:0;background:none;font:inherit;font-size:14px;color:light-dark(#68625d,#aaa39c);display:flex;align-items:center;text-decoration:none;cursor:pointer}
 #page nav button{font-size:18px;min-width:44px;justify-content:center}
 #page header{display:flex;gap:16px;align-items:flex-end;margin:4px 0 14px}#page header img{width:84px;max-height:130px;object-fit:contain;flex:none;border-radius:3px;box-shadow:0 1px 6px #0004}
-#page h2{display:block;font-size:22px;line-height:1.3;margin:0;min-width:0}
-#page dl{display:grid;grid-template-columns:72px 1fr;gap:6px 8px;margin:0 0 18px;font-size:14px}#page dt{color:light-dark(#68625d,#aaa39c)}#page dd{margin:0}
-#page h3{font-size:15px;margin:0;padding:14px 0 6px;border-top:1px solid light-dark(#e8e3de,#3b3835)}
-#page ul{margin:0;padding:0}#page li{list-style:none;display:flex;gap:12px;padding:10px 0;border-top:1px solid light-dark(#f0ebe7,#2e2c2a)}#page li:first-child{border:0}
-#page small{flex:0 0 42px;font-size:13px;color:light-dark(#b8336a,#ff8db5);padding-top:2px}
-#page li div{font-family:"Gowun Batang","Apple SD Gothic Neo",serif;white-space:pre-line;line-height:1.75;min-width:0;overflow-wrap:anywhere}#page .p div{background:light-dark(#fbf0f4,#33262b);border-radius:6px;padding:2px 10px;margin:-2px 0}
+#page h2{display:block;font-size:20px;line-height:1.3;margin:0;min-width:0}
+#page dl{display:grid;grid-template-columns:64px 1fr;gap:4px 8px;margin:0 0 16px;font-size:13px}#page dt{color:light-dark(#68625d,#aaa39c)}#page dd{margin:0}
+#page h3{font-size:14px;margin:0;padding:14px 0 6px;border-top:1px solid light-dark(#e8e3de,#3b3835)}
+#page ul{margin:0;padding:0}#page li{list-style:none;display:flex;gap:12px;padding:8px 0;border-top:1px solid light-dark(#f0ebe7,#2e2c2a)}#page li:first-child{border:0}
+#page small{flex:0 0 40px;font-size:12px;color:light-dark(#b8336a,#ff8db5);padding-top:2px}
+#page li div{font-family:"Gowun Batang","Apple SD Gothic Neo",serif;white-space:pre-line;line-height:1.65;min-width:0;overflow-wrap:anywhere}#page .p div{background:light-dark(#fbf0f4,#33262b);border-radius:6px;padding:2px 10px;margin:-2px 0}
+#page .one{text-align:left;font-size:14px;color:inherit;margin:0 0 16px;padding:10px 12px;border-radius:6px;background:light-dark(#fbf3db,#372e20);white-space:pre-line;overflow-wrap:anywhere}
 #page .m{color:light-dark(#68625d,#aaa39c);margin:8px 0}`,{id:'pagecss'}))};
 const load=async id=>{const s=seen.get(id);if(s&&Date.now()-s.at<6e4)return s.d;const r=await fetch(`${LIVE}/page?id=${id}`);if(!r.ok)throw r.status;const d=await r.json();seen.set(id,{at:Date.now(),d});return d};
 const show=async(id,y)=>{style();shut();const mine=++turn;back=document.activeElement;
@@ -41,13 +42,16 @@ const show=async(id,y)=>{style();shut();const mine=++turn;back=document.activeEl
   if(b.c){const i=el('img',null,{alt:'',src:`${LIVE}/cover?t=${encodeURIComponent(b.t)}`});i.onload=seat;i.onerror=()=>i.remove();h.append(i)}
   h.append(el('h2',b.t));box.setAttribute('aria-label',b.t);const done=b.d.length===6;
   row('저자',b.a.join(', '));row('출판사',b.pub);row('분야',b.g.join(', '));row('평점','⭐'.repeat(b.r));row('독서기간',done?[...new Set([day(b.s||b.d),day(b.d)])].join(' ~ '):day(b.d)+' ~');row('페이지',b.p?b.p+'쪽':'');row('표시',[b.f&&'인생책',b.k&&'추천'].filter(Boolean).join(', '));
-  const ul=el('ul');ul.append(...d.l.map(s=>{const li=el('li',null,{className:s.h?'p':''});li.append(el('small',s.p),el('div',s.q));return li}));
-  w.lastChild.remove();w.append(h,dl,el('h3','문장 수집'),d.l.length?ul:el('p','아직 모은 문장이 없어요.',{className:'m'}));seat()};
+  const list=l=>{const ul=el('ul');ul.append(...l.map(s=>{const li=el('li',null,{className:s.h?'p':''});if(s.p!=null)li.append(el('small',s.p));li.append(el('div',s.q));return li}));return ul};
+  w.lastChild.remove();w.append(h,dl);if(d.w)w.append(el('p',d.w,{className:'one'}));
+  w.append(el('h3','문장 수집'),d.l.length?list(d.l):el('p','아직 모은 문장이 없어요.',{className:'m'}));
+  if(d.n?.length)w.append(el('h3','꼬리 물기'),list(d.n.map(q=>({q}))));seat()};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&box){e.stopImmediatePropagation();shut()}},true);
 
 const tab=x=>{const w=window.open(x,'_blank');if(w)w.opener=null;return w},here=x=>{try{window.top.location.href=x}catch{tab(x)||(location.href=x)}};
-return(a,u)=>{a.href=u;a.target='_blank';a.rel='noopener';const id=idOf(u);let at=0;
+const open=(a,u)=>{a.href=u;a.target='_blank';a.rel='noopener';const id=idOf(u);let at=0;
   if(app&&id)a.onclick=e=>{e.preventDefault();e.stopPropagation();const r=a.getBoundingClientRect();show(id,r.top+r.height/2)};
   // 사이트가 바뀌면 아이폰이 노션 앱을 열어 버려서 보고 있는 사이트 주소를 그대로 써요. 안 열리면 한 번 더 눌러서 새 탭으로 열 수 있어요
   else if(touch)a.onclick=e=>{e.preventDefault();const again=Date.now()-at<8e3;at=Date.now();if(again)tab(u)||here(u);else here(id&&/(^|\.)notion\.(so|site)$/.test(top)?`https://${top}/${id}`:u)};
-  return a}})();
+  return a};
+open.app=app;return open})();
