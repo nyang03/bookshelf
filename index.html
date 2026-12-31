@@ -34,8 +34,8 @@ button,input{font:inherit;color:inherit}
 .row .half{opacity:.4}
 /* 인생책과 추천하는 책은 책 위에 형광펜으로 찍은 듯 번진 점을 찍어요 */
 .row .lf{position:relative;overflow:visible}.row .lf::before{content:'';position:absolute;left:50%;bottom:100%;width:9px;height:9px;translate:-50% 0;background:radial-gradient(closest-side,#ff7300 15%,#ff7a0ab8 48%,#ff8a1f38 78%,#ff8a1f00)}
-/* 추천만 한 책은 형광노랑. 노랑은 밝아서 더 커 보이니 번짐을 10% 줄여 주황과 같은 크기로 보이게 해요 */
-.row .rc::before{background:radial-gradient(closest-side,#f0f000 13.5%,#f3f300b8 43%,#f7f70038 70%,#f7f70000 90%)}
+/* 추천만 한 책은 형광노랑. 번지는 정도는 주황과 똑같이 맞춰요 */
+.row .rc::before{background:radial-gradient(closest-side,#f0f000 15%,#f3f300b8 48%,#f7f70038 78%,#f7f70000)}
 .low .lf::before{width:7px;height:7px}
 .row .on{outline:2px solid var(--ink);outline-offset:1px;position:relative;z-index:1}
 /* 작가별: 작가마다 책을 묶고 아래에 이름을 붙여요 */
