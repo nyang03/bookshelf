@@ -31,10 +31,17 @@ header button{width:44px;height:44px;color:var(--pink);font-size:18px}header but
 #y button{flex:1;padding:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:11px;color:var(--sub)}
 #y i{width:100%;max-width:46px;background:light-dark(#f0c3d4,#6b3a4d);border-radius:4px 4px 0 0;min-height:2px}
 #y .on{color:var(--pink);font-weight:800}#y .on i{background:var(--pink)}
+/* 휴대폰에서 아래가 비면 그 달에 읽은 책 표지로 채워요. 높이는 남는 만큼(--h) */
+#b{display:flex;gap:12px;margin-top:14px;padding:2px 2px 4px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none}#b[hidden]{display:none}
+#b>div{flex:0 0 clamp(84px,var(--h)*.69,136px);scroll-snap-align:start;font-size:12px;line-height:18px}
+#b a,#b a+*{display:block;color:inherit;text-decoration:none}#b img{display:block;width:100%;height:var(--h);object-fit:cover;border-radius:4px;box-shadow:0 1px 5px #0003}
+#b .no{height:var(--h);padding:10px;border-radius:4px;background:var(--soft);overflow:hidden;word-break:keep-all}
+#b b{display:block;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#b span{color:var(--sub)}
 :focus-visible{outline:2px solid var(--pink);outline-offset:-2px}
 </style></head><body>
 <header><b id="h">독서 달력</b><button id="pv" aria-label="이전 달">←</button><button id="nx" aria-label="다음 달">→</button><span id="s">불러오는 중이에요</span></header>
 <main id="g"></main><div id="y" role="group" aria-label="달마다 읽은 권수"></div>
+<section id="b" tabindex="0" aria-label="이 달에 읽은 책" hidden></section>
 <script src="books.js"></script>
 <script>{
 const LIVE='https://bookshelf.jamdark0530.workers.dev',$=i=>document.getElementById(i),el=(t,x,p)=>Object.assign(document.createElement(t),x!=null&&{textContent:x},p);
@@ -73,7 +80,12 @@ const draw=()=>{const a=of(y,m),n=new Date(y,m,0).getDate(),f=new Date(y,m-1,1).
   $('g').replaceChildren(...out);
   const N=Array.from({length:12},(_,i)=>of(y,i+1).length),M=Math.max(1,...N);
   $('y').replaceChildren(...N.map((n,i)=>{const b=el('button',null,{className:i+1===m?'on':'',ariaLabel:`${i+1}월 ${n}권`,onclick:()=>{m=i+1;draw()}}),bar=el('i');bar.style.height=n/M*44+'px';b.append(n||'',bar,`${i+1}월`);return b}));
-  const first=l.reduce((x,b)=>b.d.length===6&&b.d<x?b.d:x,T).slice(0,4),c=A.slice(0,4);$('pv').disabled=c<=first;$('nx').disabled=c>=T.slice(0,4)};
+  const first=l.reduce((x,b)=>b.d.length===6&&b.d<x?b.d:x,T).slice(0,4),c=A.slice(0,4);$('pv').disabled=c<=first;$('nx').disabled=c>=T.slice(0,4);fill()};
+// 남는 높이가 넉넉한 좁은 화면에서만 표지를 보여줘요
+const room=()=>Math.floor(innerHeight-($('y').getBoundingClientRect().bottom+scrollY)-72);
+const fill=()=>{const a=of(y,m).sort((p,q)=>q.d.localeCompare(p.d)),h=Math.min(room(),200),B=$('b');B.hidden=innerWidth>600||h<90||!a.length;if(B.hidden)return B.replaceChildren();
+  B.style.setProperty('--h',h+'px');B.replaceChildren(...a.map(b=>{const e=el('div');e.append(cover(b),el('b',b.t),el('span',`${m}월 ${+b.d.slice(4)}일`));return e}));B.scrollLeft=0};
+let W='';addEventListener('resize',()=>{const k=innerWidth+'x'+innerHeight;if(k!==W&&l.length){W=k;fill()}});
 const go=n=>{m+=n;if(m<1){m=12;y--}if(m>12){m=1;y++}draw()};$('pv').onclick=()=>go(-1);$('nx').onclick=()=>go(1);
 const sync=async()=>{if(document.hidden)return;try{const r=await fetch(LIVE+'/books');if(!r.ok)throw 0;const x=await r.json(),j=JSON.stringify(x)+today();if(j!==last){last=j;l=x;draw()}}
 catch{if(!last&&!l.length){l=RAW.trim().split('\n').map(x=>{const[t,p,r,f,d]=x.split('|');return{t,p:+p||0,d,c:0}});draw()}}};

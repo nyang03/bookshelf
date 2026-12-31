@@ -28,10 +28,16 @@ const LIVE='https://bookshelf.jamdark0530.workers.dev',$=i=>document.getElementB
 const el=(tag,text,props)=>Object.assign(document.createElement(tag),text!=null&&{textContent:text},props);
 const rows=()=>{g.style.gridTemplateRows=`repeat(${Math.max(1,Math.floor((innerHeight-44)/217))},203px)`};
 let last='';
-const show=l=>{l=l.filter(b=>b.f).sort((a,b)=>b.d.slice(0,6).localeCompare(a.d.slice(0,6)));const j=JSON.stringify(l.map(b=>b.t));if(j===last)return;last=j;
-  $('n').replaceChildren(`${l.length}권 · 책 정보 `,el('a','예스24',{href:'https://www.yes24.com',target:'_blank',rel:'noopener'}));
+// 문장을 적어 둔 노션 책 페이지를 열어요. 서버가 안 될 때만 예스24로 가요
+const link=b=>{const id=Y[b.t]?.[0],u=b.u||(id?`https://www.yes24.com/product/goods/${id}`:''),a=el(u?'a':'div',null,{title:b.t});
+  if(u){a.href=u;a.target='_blank';a.rel='noopener';
+    // 휴대폰 앱에서는 새 창이 막힐 수 있어서, 막히면 바로 이동해요
+    if(matchMedia('(pointer:coarse)').matches)a.onclick=e=>{e.preventDefault();const w=window.open(u,'_blank');if(w)w.opener=null;else try{window.top.location.href=u}catch{location.href=u}}}
+  return a};
+const show=l=>{l=l.filter(b=>b.f).sort((a,b)=>b.d.slice(0,6).localeCompare(a.d.slice(0,6)));const j=JSON.stringify(l.map(b=>[b.t,b.u]));if(j===last)return;last=j;
+  $('n').replaceChildren(`${l.length}권 · 표지 `,el('a','예스24',{href:'https://www.yes24.com',target:'_blank',rel:'noopener'}));
   g.replaceChildren(...l.map(b=>{
-    const id=Y[b.t]?.[0],a=el(id?'a':'div',null,id?{href:`https://www.yes24.com/product/goods/${id}`,target:'_blank',rel:'noopener',title:b.t}:{title:b.t}),box=el('i');
+    const id=Y[b.t]?.[0],a=link(b),box=el('i');
     // 예스24 표지가 없으면 노션 책표지, 그것도 없으면 제목을 보여줘요
     const from=[id&&`https://image.yes24.com/goods/${id}/L`,b.c&&`${LIVE}/cover?t=${encodeURIComponent(b.t)}`].filter(Boolean);
     const im=el('img',null,{alt:'',loading:'lazy'}),next=()=>{const u=from.shift();if(u)im.src=u;else box.textContent=b.t};
