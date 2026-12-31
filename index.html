@@ -32,9 +32,9 @@ button,input{font:inherit;color:inherit}
 .row .mj{background-size:4500% 100%;background-position:16.6% 0}
 #shelf .low{margin-bottom:6px}#shelf.mine h2{margin:14px 0 6px}
 .row .half{opacity:.4}
-/* 인생책은 책 위에 작은 전구를 켜요 */
-.row .lf{position:relative;overflow:visible}.row .lf::before{content:'💡';position:absolute;left:50%;bottom:calc(100% + 1px);translate:-50% 0;font:8px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;white-space:nowrap}
-.low .lf::before{font-size:7px}
+/* 인생책은 책 위에 형광펜으로 찍은 듯 번진 점을 찍어요 */
+.row .lf{position:relative;overflow:visible}.row .lf::before{content:'';position:absolute;left:50%;bottom:100%;width:9px;height:9px;translate:-50% 0;background:radial-gradient(closest-side,#ff7300 15%,#ff7a0ab8 48%,#ff8a1f38 78%,#ff8a1f00)}
+.low .lf::before{width:7px;height:7px}
 .row .on{outline:2px solid var(--ink);outline-offset:1px;position:relative;z-index:1}
 /* 작가별: 작가마다 책을 묶고 아래에 이름을 붙여요 */
 .who{height:calc(var(--rh)*1px + 30px);border:0;gap:16px;align-items:flex-start}
