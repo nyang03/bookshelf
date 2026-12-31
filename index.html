@@ -34,6 +34,8 @@ button,input{font:inherit;color:inherit}
 .row .half{opacity:.4}
 /* 인생책과 추천하는 책은 책 위에 형광펜으로 찍은 듯 번진 점을 찍어요 */
 .row .lf{position:relative;overflow:visible}.row .lf::before{content:'';position:absolute;left:50%;bottom:100%;width:9px;height:9px;translate:-50% 0;background:radial-gradient(closest-side,#ff7300 15%,#ff7a0ab8 48%,#ff8a1f38 78%,#ff8a1f00)}
+/* 추천만 한 책은 형광노랑 */
+.row .rc::before{background:radial-gradient(closest-side,#f0f000 30%,#f3f300d9 55%,#f7f70059 80%,#f7f70000)}
 .low .lf::before{width:7px;height:7px}
 .row .on{outline:2px solid var(--ink);outline-offset:1px;position:relative;z-index:1}
 /* 작가별: 작가마다 책을 묶고 아래에 이름을 붙여요 */
@@ -91,7 +93,7 @@ const ht=b=>b.blank?R*.93:R*Math.min(1,Math.max(.74,b.v[2]/225)),w=b=>Math.max(b
 const fg=c=>{const n=parseInt(c.slice(1),16);return(n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>150?'#222':'#fff'};
 function spine(b){const e=document.createElement('button');e.style.width=w(b)+'px';e.style.height=ht(b)+'px';if(!b.blank){e.className=b.read?'bk':'bk half';e.style.setProperty('--c',b.v[3]);if(tab==='moonji'&&b.no&&cover(b)){
 // 문학과지성 시인선은 책등이 희어서, 표지에서 바탕색과 테두리 색이 보이는 세로 띠를 입혀요
-e.classList.add('mj');e.style.backgroundImage=`url("${cover(b)}")`}else if(b.v[1])e.style.backgroundImage=`url(${src(b.v[0])})`;else{const u=cover(b);if(u){e.classList.add('mk');e.style.backgroundImage=`linear-gradient(${b.v[3]}b3,${b.v[3]}b3),url("${u}")`}{const l=document.createElement('span');l.textContent=b.t;l.style.color=fg(b.v[3]);l.style.fontSize=Math.max(4.5,Math.min(10,w(b)*.62,ht(b)*.78/b.t.length))+'px';e.append(l)}}}if(b.life||b.pick)e.classList.add('lf');e.dataset.i=flat.length;e.setAttribute('aria-label',(b.no?b.no+'번 ':'')+(b.t||'빈칸')+(b.life?', 인생책':'')+(b.pick?', 추천':''));flat.push(b);return e}
+e.classList.add('mj');e.style.backgroundImage=`url("${cover(b)}")`}else if(b.v[1])e.style.backgroundImage=`url(${src(b.v[0])})`;else{const u=cover(b);if(u){e.classList.add('mk');e.style.backgroundImage=`linear-gradient(${b.v[3]}b3,${b.v[3]}b3),url("${u}")`}{const l=document.createElement('span');l.textContent=b.t;l.style.color=fg(b.v[3]);l.style.fontSize=Math.max(4.5,Math.min(10,w(b)*.62,ht(b)*.78/b.t.length))+'px';e.append(l)}}}if(b.life||b.pick)e.classList.add('lf');if(b.pick&&!b.life)e.classList.add('rc');e.dataset.i=flat.length;e.setAttribute('aria-label',(b.no?b.no+'번 ':'')+(b.t||'빈칸')+(b.life?', 인생책':'')+(b.pick?', 추천':''));flat.push(b);return e}
 function head(title,side){const s=document.createElement('section'),h=document.createElement('h2'),sp=document.createElement('span');h.textContent=title;sp.textContent=side;h.append(sp);s.append(h);$('shelf').append(s);return s}
 function group(title,side,list,rh=150){R=rh;const W=$('shelf').clientWidth,s=head(title,side);let row,x=1e9;
 for(const b of list){if(x+w(b)+1>W){row=document.createElement('div');row.className=R<90?'row low':'row';row.style.setProperty('--rh',R);s.append(row);x=0}
