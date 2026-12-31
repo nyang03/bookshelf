@@ -118,7 +118,10 @@ if(tab==='moonji'){for(JR=104;JR>=32;JR-=4)if(paint())return;JR=104}
 for(MR of[150,140,130,120,110])if((ok=paint())||!FIT.has(tab))break;
 if(ok||!flat.length)return;
 // 한 해나 한 분야의 책은 한 장에 모이게, 필요하면 책을 조금 더 줄여요
-if(tab==='mine'||tab==='genre')for(MR of[150,140,130,120,110,100,90,80]){paint();if(split())return}
+const S=[150,140,130,120,110,100,90,80];
+// 분야별은 한 장에 책장이 세 줄 넘게 보이는 크기를 먼저 찾아요
+if(tab==='genre')for(MR of S){paint();if(split()&&Array.from({length:pages-1},(_,i)=>rows().filter(r=>r.pg===i).length).every(n=>n>2))return}
+if(tab==='mine'||tab==='genre')for(MR of S){paint();if(split())return}
 if(FIT.has(tab)){MR=150;paint()}split()}
 const turn=d=>{if(pages<2)return;shut();show((page+d+pages)%pages)};
 $('pp').onclick=()=>turn(-1);$('pn').onclick=()=>turn(1);
