@@ -594,7 +594,7 @@ export default {
     } catch (e) {
       console.error(e.message);
       // 원인 코드만 보내고 비밀 값이나 자세한 내용은 보내지 않습니다
-      const why = /^(notion \d+ ?\w*|yes24 \w+|\w+ 없음)$/.test(e.message) ? e.message : 'unknown';
+      const why = /^(notion \d+ ?\w*|yes24 \w+|\w+ 없음)$/.test(e.message) ? e.message : /different request/.test(e.message) ? 'shared io' : /KV/.test(e.message) ? 'kv ' + (e.message.match(/\d{3}/)?.[0] || '') : /limit|exceed|too many/i.test(e.message) ? 'limit' : e.name || 'unknown';
       return send({ error: '지금은 기록을 읽지 못해요', why }, 502);
     }
   },
