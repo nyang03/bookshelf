@@ -30,6 +30,10 @@ button,input{font:inherit;color:inherit}
 .row .mk{background-size:auto 100%;background-position:left center}
 .row .half{opacity:.4}
 .row .on{outline:2px solid var(--ink);outline-offset:1px;position:relative;z-index:1}
+/* 작가별: 작가마다 책을 묶고 아래에 이름을 붙여요 */
+.who{height:calc(var(--rh)*1px + 30px);border:0;gap:16px;align-items:flex-start}
+.au{flex:none}.au>div{display:flex;align-items:flex-end;gap:1px;height:calc(var(--rh)*1px + 6px);border-bottom:4px solid var(--line)}
+.au>span{display:block;font-size:13px;line-height:24px;white-space:nowrap}
 .note{font-size:14px;color:var(--sub);margin:14px 0}
 /* 책 정보는 고른 책 옆에 말풍선으로 떠요 */
 body{position:relative}
@@ -69,20 +73,26 @@ const cover=b=>b.v[0]?`https://image.yes24.com/goods/${b.v[0]}/L`:b.c?`${LIVE}/c
 const hash=s=>[...s].reduce((n,c)=>(n*31+c.codePointAt())%99991,7);
 // 노션을 읽어 주는 서버 주소. 비어 있거나 답이 없으면 books.js에 저장된 기록을 보여줘요
 const LIVE='https://bookshelf.jamdark0530.workers.dev';
-const make=(t,p,r,f,d,c,u)=>({t,c,u,p:+p||0,r:+r,life:+f===1,d,read:d.length===6,y:'20'+d.slice(0,2),v:Y[t]||[0,0,205,'#8b8680']});
+const make=(t,p,r,f,d,c,u,a=[])=>({t,c,u,a,p:+p||0,r:+r,life:+f===1,d,read:d.length===6,y:'20'+d.slice(0,2),v:Y[t]||[0,0,205,'#8b8680']});
 let B,by;
 const fill=l=>{B=l.sort((a,b)=>b.d.slice(0,6).localeCompare(a.d.slice(0,6)));by=new Map(B.map(b=>[b.t,b]))};
 fill(RAW.trim().split('\n').map(l=>make(...l.split('|').slice(0,5))));
 const slots=(n,m={},u={},yy={})=>Array.from({length:n},(_,i)=>by.has(m[i+1])?{...by.get(m[i+1]),no:i+1,...(yy[i+1]&&{v:yy[i+1]})}:{no:i+1,t:u[i+1]||'',blank:1,w:18+hash('w'+i*7)%14});
-const T=[['mine','내가 읽은 책'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스'],['munhak','문학동네'],['moonji','문학과지성']];
+const T=[['mine','내가 읽은 책'],['author','작가별'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스'],['munhak','문학동네'],['moonji','문학과지성']];
 let tab='mine',life=false,q='',flat=[],cur=-1;
 let R=150;
 const ht=b=>b.blank?R*.93:R*Math.min(1,Math.max(.74,b.v[2]/225)),w=b=>Math.max(4,Math.round(ht(b)/400*(b.blank?b.w:b.v[1]||13+Math.min(b.p||200,900)/18)*10)/10);
 const fg=c=>{const n=parseInt(c.slice(1),16);return(n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>150?'#222':'#fff'};
-function group(title,side,list,rh=150){R=rh;const W=$('shelf').clientWidth,s=document.createElement('section'),h=document.createElement('h2'),sp=document.createElement('span');h.textContent=title;sp.textContent=side;h.append(sp);s.append(h);let row,x=1e9;
+function spine(b){const e=document.createElement('button');e.style.width=w(b)+'px';e.style.height=ht(b)+'px';if(!b.blank){e.className=b.read?'bk':'bk half';e.style.setProperty('--c',b.v[3]);if(b.v[1])e.style.backgroundImage=`url(${src(b.v[0])})`;else{const u=cover(b);if(u){e.classList.add('mk');e.style.backgroundImage=`linear-gradient(${b.v[3]}b3,${b.v[3]}b3),url("${u}")`}{const l=document.createElement('span');l.textContent=b.t;l.style.color=fg(b.v[3]);l.style.fontSize=Math.max(4.5,Math.min(10,w(b)*.62,ht(b)*.78/b.t.length))+'px';e.append(l)}}}e.dataset.i=flat.length;e.setAttribute('aria-label',(b.no?b.no+'번 ':'')+(b.t||'빈칸'));flat.push(b);return e}
+function head(title,side){const s=document.createElement('section'),h=document.createElement('h2'),sp=document.createElement('span');h.textContent=title;sp.textContent=side;h.append(sp);s.append(h);$('shelf').append(s);return s}
+function group(title,side,list,rh=150){R=rh;const W=$('shelf').clientWidth,s=head(title,side);let row,x=1e9;
 for(const b of list){if(x+w(b)+1>W){row=document.createElement('div');row.className='row';row.style.setProperty('--rh',R);s.append(row);x=0}
-const e=document.createElement('button');e.style.width=w(b)+'px';e.style.height=ht(b)+'px';if(!b.blank){e.className=b.read?'bk':'bk half';e.style.setProperty('--c',b.v[3]);if(b.v[1])e.style.backgroundImage=`url(${src(b.v[0])})`;else{const u=cover(b);if(u){e.classList.add('mk');e.style.backgroundImage=`linear-gradient(${b.v[3]}b3,${b.v[3]}b3),url("${u}")`}{const l=document.createElement('span');l.textContent=b.t;l.style.color=fg(b.v[3]);l.style.fontSize=Math.max(4.5,Math.min(10,w(b)*.62,ht(b)*.78/b.t.length))+'px';e.append(l)}}}e.dataset.i=flat.length;e.setAttribute('aria-label',(b.no?b.no+'번 ':'')+(b.t||'빈칸'));flat.push(b);row.append(e);x+=w(b)+1}
-$('shelf').append(s)}
+row.append(spine(b));x+=w(b)+1}}
+// 작가 묶음을 한 줄에 들어가는 만큼씩 놓아요
+function authors(title,side,l,rh){R=rh;const s=head(title,side),W=$('shelf').clientWidth;let row;
+const line=()=>{row=document.createElement('div');row.className='row who';row.style.setProperty('--rh',R);s.append(row)};line();
+for(const[n,bs]of l){const a=document.createElement('div'),d=document.createElement('div'),t=document.createElement('span');a.className='au';t.textContent=n;d.append(...bs.map(spine));a.append(d,t);row.append(a);
+if(row.children.length>1&&a.offsetLeft+a.offsetWidth-row.offsetLeft>W){line();row.append(a)}}}
 function note(t){const p=document.createElement('p');p.className='note';p.textContent=t;$('shelf').append(p)}
 function sum(n,t){$('sum').replaceChildren(Object.assign(document.createElement('b'),{textContent:n}),t)}
 function pub(k){return PUB[k].map(t=>by.get(t)).filter(Boolean)}
@@ -95,8 +105,8 @@ const show=n=>{page=n;$('pt').textContent=`${n+1} / ${pages}`;rows().forEach(r=>
 const split=()=>{const S=[...$('shelf').querySelectorAll('section')],m=S.map(s=>[s.querySelector('h2').offsetHeight+34,[...s.querySelectorAll('.row')].map(r=>r.offsetHeight+10)]);
 $('pg').hidden=false;S.forEach(s=>{s.hidden=true});const room=innerHeight-main.offsetHeight;let n=0,x=0;
 S.forEach((s,i)=>{let head=m[i][0];s.querySelectorAll('.row').forEach((r,k)=>{const h=m[i][1][k];if(x&&x+head+h>room){n++;x=0;head=m[i][0]}r.pg=n;x+=head+h;head=0})});pages=n+1;$('pg').hidden=pages<2;show(0)};
-function draw(){pages=1;let ok;for(MR of[150,140,130,120,110])if((ok=paint())||tab!=='mine')break;
-if(!ok&&flat.length){if(tab==='mine'){MR=150;paint()}split()}}
+function draw(){pages=1;let ok;for(MR of[150,140,130,120,110])if((ok=paint())||tab!=='mine'&&tab!=='author')break;
+if(!ok&&flat.length){if(tab==='mine'||tab==='author'){MR=150;paint()}split()}}
 const turn=d=>{if(pages<2)return;shut();show((page+d+pages)%pages)};
 $('pp').onclick=()=>turn(-1);$('pn').onclick=()=>turn(1);
 function paint(){shut();$('pg').hidden=true;flat=[];$('shelf').replaceChildren();$('tools').hidden=tab!=='mine';
@@ -104,6 +114,11 @@ $('tabs').querySelectorAll('button').forEach(b=>{const on=b.dataset.t===tab;b.se
 if(tab==='mine'){const l=B.filter(b=>(!life||b.life)&&b.t.toLowerCase().includes(q.toLowerCase()));sum(l.filter(b=>b.read).length,'권 읽었어요');
 for(const y of[...new Set(l.map(b=>b.y))]){const g=l.filter(b=>b.y===y);group(y+'년',g.filter(b=>b.read).length+'권',g,MR)}
 note(l.length?'예스24에 책등 사진이 없는 책은 표지로 책등을 만들었어요. 흐린 책은 다 읽은 날짜가 없는 책이에요.':'찾는 책이 없어요. 다른 제목으로 찾아보세요.')}
+if(tab==='author'){const m=new Map(),many=n=>/^공동저자/.test(n);for(const b of B)for(const n of b.a)m.set(n,[...(m.get(n)||[]),b]);
+const l=[...m].filter(([n])=>!many(n)),ko=(a,b)=>a[0].localeCompare(b[0],'ko'),two=l.filter(x=>x[1].length>1).sort((a,b)=>b[1].length-a[1].length||ko(a,b)),in2=new Set(two.flatMap(x=>x[1]));
+if(l.length){sum(l.length,'명의 작가를 만났어요');if(two.length)authors('여러 권 읽은 작가',two.length+'명',two,MR);
+const one=[...new Set([...l.filter(x=>x[1].length<2).sort(ko),...[...m].filter(([n])=>many(n))].flatMap(x=>x[1]))].filter(b=>!in2.has(b));group('한 권 읽은 작가','가나다순',one,MR);note('책등을 누르면 작가 이름이 나와요.')}
+else{sum('','');note('저자 기록을 불러오는 중이에요.')}}
 if(tab==='minumsa'){const n=put(MIN).length;sum(n,'권을 세계문학전집에 꽂았어요');group('세계문학전집',`1~${SIZE.min}번`,slots(SIZE.min,MIN,MINU,MINY),104);
 const l=pub('minumsa').filter(b=>!Object.values(MIN).includes(b.t));group('그 밖에 읽은 민음사 책',l.length+'권',l);
 note(`다른 출판사 책으로 읽었어도 칸을 채워요. 전체 권수(${SIZE.min})는 임시이고, 안 읽은 책 제목은 확인한 번호에만 넣었어요.`)}
@@ -113,12 +128,12 @@ const poem=(k,name,n,m,u,who)=>{const read=put(m),l=pub(k).filter(b=>!read.inclu
 if(tab==='munhak')poem('munhak','문학동네시인선',SIZE.md,MD,MDU,'문학동네');
 if(tab==='moonji')poem('moonji','문학과지성 시인선',SIZE.mj,MJ,MJU,'문학과지성사');
 return main.offsetHeight<=innerHeight}
-function pick(i,stay){if(!flat[i])return shut();card.hidden=false;document.querySelector('.row .on')?.classList.remove('on');cur=i;const b=flat[i],at=document.querySelector(`[data-i="${i}"]`);at.classList.add('on');if(pages>1&&at.parentNode.pg!==page)show(at.parentNode.pg);
+function pick(i,stay){if(!flat[i])return shut();card.hidden=false;document.querySelector('.row .on')?.classList.remove('on');cur=i;const b=flat[i],at=document.querySelector(`[data-i="${i}"]`);at.classList.add('on');if(pages>1&&at.closest('.row').pg!==page)show(at.closest('.row').pg);
 const z=$('sp').style;z.width=Math.max(8,112/400*(b.blank?b.w:b.v[1]||30))+'px';z.backgroundColor=b.blank?'var(--blank)':b.v[3];z.backgroundImage=!b.blank&&b.v[1]?`url(${src(b.v[0])})`:'none';// 표지를 보여주고, 표지가 없거나 불러오지 못하면 책등을 보여줘요
 const cv=$('cv'),has=!b.blank&&cover(b);cv.hidden=true;$('sp').hidden=false;cv.onload=()=>{cv.hidden=false;$('sp').hidden=true};cv.removeAttribute('src');if(has){cv.alt=b.t+' 표지';cv.src=has}
 const a=document.createElement('b'),s=document.createElement('span'),d=document.createElement('span');a.textContent=(b.no?b.no+'. ':'')+(b.t||'아직 제목이 없는 칸');
 const f=x=>`20${x.slice(0,2)}.${x.slice(2,4)}.${x.slice(4,6)}`;
-if(b.blank)s.textContent='아직 안 읽은 책';else{s.textContent=[b.r?'★'.repeat(b.r)+'☆'.repeat(5-b.r):'별점 없음',b.life?'인생책':''].filter(Boolean).join(' · ');d.textContent=[b.read?f(b.d)+' 다 읽음':f(b.d)+' 시작',b.p?b.p+'쪽':''].filter(Boolean).join(' · ')}
+if(b.blank)s.textContent='아직 안 읽은 책';else{s.textContent=[b.r?'★'.repeat(b.r)+'☆'.repeat(5-b.r):'별점 없음',b.life?'인생책':''].filter(Boolean).join(' · ');if(b.a?.length)s.textContent=b.a.join(', ')+' · '+s.textContent;d.textContent=[b.read?f(b.d)+' 다 읽음':f(b.d)+' 시작',b.p?b.p+'쪽':''].filter(Boolean).join(' · ')}
 $('tx').replaceChildren(a,s,d);if(b.u)$('tx').append(toBook(Object.assign(document.createElement('a'),{textContent:'내 책 페이지'}),b.u));if(!b.blank&&b.v[0]){const k=document.createElement('a');k.href='https://www.yes24.com/product/goods/'+b.v[0];k.target='_blank';k.rel='noopener';k.textContent='예스24';$('tx').append(k)}seat(stay)}
 for(const[k,n]of T){const b=document.createElement('button');b.role='tab';b.dataset.t=k;b.id='tab-'+k;b.textContent=n;b.onclick=()=>{location.hash=k};$('tabs').append(b)}
 const route=()=>{const h=location.hash.slice(1);tab=T.some(t=>t[0]===h)?h:'mine';draw()};
@@ -150,7 +165,7 @@ const im=new Image(),ok=await new Promise(z=>{im.onload=()=>z(im.naturalHeight>=
 Y[t]=[x.id,ok?Math.round(im.naturalWidth*400/im.naturalHeight):0,x.h,'#8b8680'];place(t,x.no)}catch{}};
 let last='',busy=false;const asked=new Set();
 const sync=async()=>{if(!LIVE||busy||document.hidden)return;busy=true;try{const res=await fetch(LIVE+'/books');if(!res.ok)return;const l=await res.json(),j=JSON.stringify(l);if(!l.length||j===last)return;
-const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c,b.u)));for(const k in KEYS)PUB[k]=l.filter(b=>b.pub.replace(/\s/g,'').includes(KEYS[k])).map(b=>b.t);redraw()};
+const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c,b.u,b.a)));for(const k in KEYS)PUB[k]=l.filter(b=>b.pub.replace(/\s/g,'').includes(KEYS[k])).map(b=>b.t);redraw()};
 use();last=j;const fresh=l.filter(b=>b.n&&!at(b.t,b.n)&&!asked.has(b.t+b.n)||!Y[b.t]&&!RAW.includes('\n'+b.t+'|')).slice(0,20);fresh.forEach(b=>asked.add(b.t+b.n));if(fresh.length){await Promise.all(fresh.map(meet));use()}}catch{}finally{busy=false}};
 sync();setInterval(sync,60000);document.addEventListener('visibilitychange',sync);
 }</script><script src="fresh.js"></script></body></html>
