@@ -55,7 +55,7 @@ const src=i=>`https://image.yes24.com/goods/${i}/SIDE/L`;
 const cover=b=>b.v[0]?`https://image.yes24.com/goods/${b.v[0]}/L`:b.c?`${LIVE}/cover?t=${encodeURIComponent(b.t)}`:'';
 const hash=s=>[...s].reduce((n,c)=>(n*31+c.codePointAt())%99991,7);
 // 노션을 읽어 주는 서버 주소. 비어 있거나 답이 없으면 books.js에 저장된 기록을 보여줘요
-const LIVE='';
+const LIVE='https://bookshelf.jamdark0530.workers.dev';
 const make=(t,p,r,f,d,c)=>({t,c,p:+p||0,r:+r,life:+f===1,d,read:d.length===6,y:'20'+d.slice(0,2),v:Y[t]||[0,0,205,'#8b8680']});
 let B,by;
 const fill=l=>{B=l.sort((a,b)=>b.d.slice(0,6).localeCompare(a.d.slice(0,6)));by=new Map(B.map(b=>[b.t,b]))};
