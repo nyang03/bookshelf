@@ -6,6 +6,7 @@
 //   GET /cover?t=제목 노션 책표지 이미지로 이동 (예스24에 없는 책)
 const BOOKS = 'a2d0d87c-1961-4a64-b293-290661097502';
 const GENRES = 'fbcd1d15-09ee-4ee7-8f9f-ff712e533a38';
+const AUTHORS = '0d2a65c5-4347-4f00-9e84-80b73751722e';
 const PUBLISHERS = '4382500c-25a5-81cc-a269-000bb3d1af31';
 const ORIGIN = 'https://nyang03.github.io';
 const READ = ['완독', '추천', '재독'];
@@ -42,7 +43,8 @@ const text = p => (p?.title || []).map(t => t.plain_text).join('').trim();
 const fileUrl = p => { const f = p?.files?.[0]; return f?.file?.url || f?.external?.url || ''; };
 const day = s => (s || '').slice(2, 10).replaceAll('-', '');
 
-export function toBook(page, names) {
+export function toBook(page, names, author = new Map(), genre = new Map()) {
+  const list = (k, m) => (page.properties[k]?.relation || []).map(x => m.get(x.id)).filter(Boolean);
   const p = page.properties, range = p['독서기간']?.date, state = p['책크리스트']?.select?.name;
   const start = range?.start || p['시작일자']?.date?.start;
   const end = range?.end || (READ.includes(state) ? start : null);
@@ -59,29 +61,34 @@ export function toBook(page, names) {
     // 읽는 중인 책은 예스24 표지라면 그 주소도 보냅니다
     ...(state === '읽는중' && { y: /^https:\/\/image\.yes24\.com\//.test(fileUrl(p['책표지'])) ? fileUrl(p['책표지']) : '' }),
     d: end ? day(end) : day(start || page.created_time) + 's',
-    pub: (p['출판사']?.relation || []).map(x => names.get(x.id)).filter(Boolean).join('/'),
+    pub: list('출판사', names).join('/'),
+    a: list('저자', author),
+    g: list('분야', genre),
   };
 }
 
-// 분야 이름은 거의 안 바뀌니 한 시간에 한 번만 읽습니다. 못 읽어도 책 목록은 보냅니다
-let genreCache = { at: 0, names: new Map() };
-async function genres(env) {
-  if (Date.now() - genreCache.at > 3600e3) {
-    const old = genreCache.names;
-    genreCache = { at: Date.now(), names: old };
-    try {
-      genreCache.names = new Map((await query(env, GENRES, [])).map(p => [p.id, text(Object.values(p.properties).find(x => x.type === 'title' || x.title))]));
-    } catch (e) { console.error(e.message); genreCache.at -= 3300e3; }
-  }
-  return genreCache.names;
+// 분야와 저자 이름은 거의 안 바뀌니 한 시간에 한 번만 읽습니다. 못 읽어도 책 목록은 보냅니다
+const nameCache = new Map();
+async function named(env, id, wait = 3600e3) {
+  const old = nameCache.get(id) || { at: 0, names: new Map() };
+  if (Date.now() - old.at < wait) return old.names;
+  const next = { at: Date.now(), names: old.names };
+  nameCache.set(id, next);
+  try {
+    next.names = new Map((await query(env, id, [])).map(p => [p.id, text(Object.values(p.properties).find(x => x.type === 'title' || x.title))]));
+  } catch (e) { console.error(e.message); next.at -= 3300e3; }
+  return next.names;
 }
 
 async function load(env) {
-  const [pubs, books, genre] = await Promise.all([
+  let [pubs, books, genre, author] = await Promise.all([
     query(env, PUBLISHERS, ['이름']),
-    query(env, BOOKS, ['도서명', '페이지', '평점', '인생책', '독서기간', '시작일자', '책크리스트', '출판사', '책표지', '번호', '분야']),
-    genres(env),
+    query(env, BOOKS, ['도서명', '페이지', '평점', '인생책', '독서기간', '시작일자', '책크리스트', '출판사', '책표지', '번호', '분야', '저자']),
+    named(env, GENRES),
+    named(env, AUTHORS),
   ]);
+  // 처음 보는 저자가 있으면 1분에 한 번까지 이름을 다시 읽습니다
+  if (books.some(b => (b.properties['저자']?.relation || []).some(x => !author.has(x.id)))) author = await named(env, AUTHORS, 60e3);
   const names = new Map(pubs.map(p => [p.id, text(p.properties['이름'])]));
   covers = new Map(books.map(b => [text(b.properties['도서명']), fileUrl(b.properties['책표지'])]));
   pages = books.map(b => ({
@@ -91,7 +98,7 @@ async function load(env) {
   // 표지가 빈 책. 적는 중인 책을 건드리지 않게 3분 넘게 안 고친 것만 고릅니다
   empty = books.filter(b => !b.properties['책표지']?.files?.length && Date.now() - Date.parse(b.last_edited_time) > 180e3)
     .map(b => ({ id: b.id, book: toBook(b, names) })).filter(x => x.book.t);
-  return books.map(b => toBook(b, names)).filter(b => b.t);
+  return books.map(b => toBook(b, names, author, genre)).filter(b => b.t);
 }
 
 // 노션의 빈 책표지에 예스24 표지 주소를 넣습니다. 이미 있는 표지는 바꾸지 않습니다
