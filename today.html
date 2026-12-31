@@ -16,7 +16,7 @@ small,.now span{display:block;color:var(--sub);font-size:13px}
 .now b{display:block;font-size:17px;line-height:1.3;margin:2px 0 4px}
 a{color:var(--pink);font-size:13px}
 /* 카드 어디를 눌러도 책 페이지가 열려요 */
-.go::after{content:'';position:absolute;inset:0;border-radius:12px}
+.go{position:absolute;inset:0;border-radius:12px}@media(hover:hover){.now:has(.go:hover) b{color:var(--pink)}}
 .src{position:absolute;right:4px;bottom:0;padding:8px;font-size:11px;color:var(--sub)}
 #say{flex:1;min-height:210px;max-height:380px;display:flex;flex-direction:column;position:relative;padding-bottom:42px}
 #qs{flex:1;min-height:0}
@@ -48,7 +48,7 @@ const now=async()=>{if(document.hidden)return;try{
       const i=el('img',null,{alt:b.t+' 표지'}),c=`${LIVE}/cover?t=${encodeURIComponent(b.t)}`,from=[/^https:/.test(b.y)?b.y:c,c+'&again=1',c+'&again=2',c+'&again=3'];let k=0;
       i.onload=()=>{i.hidden=false};i.onerror=()=>{i.hidden=true;if(++k<from.length)setTimeout(()=>{i.src=from[k]},k*3e3)};i.src=from[0];d.append(i)}
     x.append(el('small','지금 읽는 책'),el('b',b.t),el('span',[b.pub,b.p&&b.p+'쪽'].filter(Boolean).join(' · ')));if(s)x.append(el('span',s));
-    if(b.u){const go=el('a','내 책 페이지 열기',{href:b.u,target:'_blank',rel:'noopener',className:'go'});
+    if(b.u){const go=el('a',null,{href:b.u,ariaLabel:b.t+' 책 페이지 열기',target:'_blank',rel:'noopener',className:'go'});
       // 휴대폰 노션 앱은 새 창 링크를 막기도 해요. 새 창이 안 열리면 앱 화면을 그 페이지로 옮겨요
       if(matchMedia('(pointer:coarse)').matches)go.onclick=e=>{e.preventDefault();const w=window.open(b.u,'_blank');if(w)w.opener=null;else try{window.top.location.href=b.u}catch{location.href=b.u}};
       x.append(go)}
