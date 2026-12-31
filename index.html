@@ -30,7 +30,7 @@ button,input{font:inherit;color:inherit}
 .row .mk{background-size:auto 100%;background-position:left center}
 /* 표지 왼쪽 16~18% 자리만 책등 너비로 늘려요 */
 .row .mj{background-size:4500% 100%;background-position:16.6% 0}
-#shelf .low{margin-bottom:6px}
+#shelf .low{margin-bottom:6px}#shelf.mine h2{margin:14px 0 6px}
 .row .half{opacity:.4}
 .row .on{outline:2px solid var(--ink);outline-offset:1px;position:relative;z-index:1}
 /* 작가별: 작가마다 책을 묶고 아래에 이름을 붙여요 */
@@ -108,8 +108,10 @@ const FIT=new Set(['mine','author','genre']); // 책 크기를 줄여 맞추는 
 let MR=150,JR=104,page=0,pages=1;
 const rows=()=>[...document.querySelectorAll('.row')];
 const show=n=>{page=n;$('pt').textContent=`${n+1} / ${pages}`;rows().forEach(r=>{r.hidden=r.pg!==n});$('shelf').querySelectorAll('section').forEach(s=>{s.hidden=!s.querySelector('.row:not([hidden])')})};
-const split=()=>{const S=[...$('shelf').querySelectorAll('section')],m=S.map(s=>[s.querySelector('h2').offsetHeight+34,[...s.querySelectorAll('.row')].map(r=>r.offsetHeight+10)]);
-$('pg').hidden=false;S.forEach(s=>{s.hidden=true});const room=innerHeight-main.offsetHeight;let n=0,x=0,cut=0;
+// 제목 위 여백은 앞 줄의 아래 여백과 겹쳐요
+const gap=h=>{const c=getComputedStyle(h);return h.offsetHeight+Math.max(0,parseFloat(c.marginTop)-6)+parseFloat(c.marginBottom)};
+const split=()=>{const S=[...$('shelf').querySelectorAll('section')],m=S.map(s=>[gap(s.querySelector('h2')),[...s.querySelectorAll('.row')].map(r=>r.offsetHeight+10)]);
+$('pg').hidden=false;S.forEach(s=>{s.hidden=true});const room=innerHeight-main.offsetHeight-8;let n=0,x=0,cut=0;
 S.forEach((s,i)=>{let head=m[i][0];const all=m[i][1].reduce((p,c)=>p+c,head);if(all>room)cut++;else if(x&&x+all>room){n++;x=0} // 한 장에 들어가는 묶음은 나누지 않아요
 s.querySelectorAll('.row').forEach((r,k)=>{const h=m[i][1][k];if(x&&x+head+h>room){n++;x=0;head=m[i][0]}r.pg=n;x+=head+h;head=0})});pages=n+1;$('pg').hidden=pages<2;show(0);return !cut};
 let NR=110,CR=104; // 민음사와 창비시선 책 높이
@@ -130,11 +132,13 @@ if(ok||!flat.length)return;
 const S=[150,140,130,120,110,100,90,80];
 // 분야별은 한 장에 책장이 세 줄 넘게 보이는 크기를 먼저 찾아요
 if(tab==='genre')for(MR of S){paint();if(split()&&Array.from({length:pages-1},(_,i)=>rows().filter(r=>r.pg===i).length).every(n=>n>2))return}
+// 내가 읽은 책은 한 장에 세 해가 보이는 크기를 먼저 찾아요. 휴대폰처럼 좁으면 아래에서 한 해씩이라도 모아요
+if(tab==='mine')for(MR=150;MR>=70;MR-=2){paint();if(split()&&Array.from({length:pages-1},(_,i)=>new Set(rows().filter(r=>r.pg===i).map(r=>r.parentNode)).size).every(n=>n>2))return}
 if(tab==='mine'||tab==='genre')for(MR of S){paint();if(split())return}
 if(FIT.has(tab)){MR=150;paint()}split()}
 const turn=d=>{if(pages<2)return;shut();show((page+d+pages)%pages)};
 $('pp').onclick=()=>turn(-1);$('pn').onclick=()=>turn(1);
-function paint(){shut();$('pg').hidden=true;flat=[];$('shelf').replaceChildren();$('tools').hidden=tab!=='mine';
+function paint(){shut();$('pg').hidden=true;flat=[];$('shelf').replaceChildren();$('shelf').classList.toggle('mine',tab==='mine');$('tools').hidden=tab!=='mine';
 $('tabs').querySelectorAll('button').forEach(b=>{const on=b.dataset.t===tab;b.setAttribute('aria-selected',on);if(on)$('tabs').scrollLeft=b.offsetLeft-$('tabs').offsetLeft-40});
 if(tab==='mine'){const l=B.filter(b=>(!life||b.life)&&b.t.toLowerCase().includes(q.toLowerCase()));sum(l.filter(b=>b.read).length,'권 읽었어요');
 for(const y of[...new Set(l.map(b=>b.y))]){const g=l.filter(b=>b.y===y);group(y+'년',g.filter(b=>b.read).length+'권',g,MR-LESS)}
