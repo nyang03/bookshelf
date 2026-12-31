@@ -7,6 +7,7 @@
 //   GET /basket       책바구니에 담아 둔 책 (책탑)
 //   GET /search?q=   책바구니에 담을 책을 예스24에서 찾기
 //   POST /basket      책바구니에 책 담기 (/search에서 찾은 책만, 하루 30권까지)
+//   POST /basket/out  책바구니에서 책 삭제 (노션 휴지통으로, 하루 20권까지)
 //   GET /cover?t=제목 노션 책표지 이미지로 이동 (예스24에 없는 책)
 const BOOKS = 'a2d0d87c-1961-4a64-b293-290661097502';
 const GENRES = 'fbcd1d15-09ee-4ee7-8f9f-ff712e533a38';
@@ -340,7 +341,7 @@ async function loadBasket(env) {
   const [rows, read] = await Promise.all([query(env, BASKET, ['title']), cache.rows || kept(env).then(l => l || books(env))]);
   const l = rows.sort((x, y) => x.created_time < y.created_time ? -1 : 1).map(x => {
     const [t, ...a] = text(Object.values(x.properties).find(v => v.title)).split('_');
-    return { t: RENAMED[t.trim()] || t.trim(), a: a.join(' ').trim() };
+    return { t: RENAMED[t.trim()] || t.trim(), a: a.join(' ').trim(), k: x.id };
   }).filter(b => b.t && !read.some(x => alike(b.t, x.t) >= 0.9 && wrote(b.a, x.a.join(' ')))); // 책장으로 옮긴 책은 뺍니다
   // 예스24에서 찾은 상품 번호는 하루만 기억합니다
   const have = (await env.SENTENCES.get(FOUND, 'json')) || {}, key = b => `${b.t}_${b.a}`;
@@ -354,7 +355,7 @@ async function loadBasket(env) {
     } catch (e) { console.error(e.message); }
   }));
   if (todo.some(b => have[key(b)])) await env.SENTENCES.put(FOUND, JSON.stringify(have), { expirationTtl: 86400 }).catch(e => console.error(e.message));
-  return l.map(b => { const f = have[key(b)] || { i: [] }; return { t: f.t || b.t, a: f.by || b.a, i: f.i }; });
+  return l.map(b => { const f = have[key(b)] || { i: [] }; return { t: f.t || b.t, a: f.by || b.a, i: f.i, k: b.k }; });
 }
 function inBasket(env) {
   if (basket.out && Date.now() - basket.at < 60e3) return basket.out;
@@ -371,7 +372,7 @@ const mark = async (env, x) => {
   const enc = new TextEncoder(), key = await crypto.subtle.importKey('raw', enc.encode('basket:' + env.NOTION_TOKEN.trim()), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return [...new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(JSON.stringify([x.id, x.t, x.a, x.h]))))].map(n => n.toString(16).padStart(2, '0')).join('').slice(0, 32);
 };
-const DAILY = { search: 200, add: 30 };
+const DAILY = { search: 200, add: 30, out: 20 };
 async function spend(env, kind) {
   const key = `${kind}-${new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)}`, n = +(await env.SENTENCES.get(key)) || 0;
   if (n >= DAILY[kind]) return false;
@@ -414,10 +415,27 @@ async function putIn(env, x) {
     console.error(`담기 ${r.status} ${(await r.text()).slice(0, 200)}`);
     return [{ error: r.status === 403 ? "노션 연결에 '콘텐츠 입력' 권한이 필요해요." : '노션에 담지 못했어요. 잠시 뒤에 다시 해 주세요.' }, 502];
   }
-  if (!now) return [{ list: null }, 200];
-  const list = [...now, { t, a, i: [[x.id, x.h]] }];
+  const made = { t, a, i: [[x.id, x.h]], k: (await r.json().catch(() => ({}))).id };
+  if (!now) return [{ list: null, made }, 200];
+  const list = [...now, made];
   basket.out = list; basket.at = Date.now() - 50e3; // 10초 뒤에 노션에서 다시 읽습니다
   return [{ list }, 200];
+}
+
+// 책 삭제: 노션 휴지통으로 옮깁니다. 책바구니에 있는 줄만 옮길 수 있습니다
+const trash = (env, k) => notion(`https://api.notion.com/v1/pages/${k}`, {
+  method: 'PATCH',
+  headers: { Authorization: `Bearer ${env.NOTION_TOKEN.trim()}`, 'Notion-Version': '2026-12-01', 'Content-Type': 'application/json' },
+  body: JSON.stringify({ in_trash: true }),
+});
+async function takeOut(env, x) {
+  const k = String(x?.k || '');
+  if (!/^[0-9a-f-]{32,36}$/.test(k) || !(await query(env, BASKET, ['title'])).some(p => p.id === k)) return [{ error: '책바구니에 없는 책이에요.' }, 404];
+  if (!await spend(env, 'out')) return [{ error: '오늘은 더 삭제할 수 없어요. 노션에서 지워 주세요.' }, 429];
+  const r = await trash(env, k);
+  if (!r.ok) { console.error(`삭제 ${r.status} ${(await r.text()).slice(0, 200)}`); return [{ error: '지금은 삭제하지 못했어요. 잠시 뒤에 다시 해 주세요.' }, 502]; }
+  if (basket.out) { basket.out = basket.out.filter(b => b.k !== k); basket.at = Date.now() - 50e3; }
+  return [{ k }, 200];
 }
 
 export default {
@@ -432,13 +450,13 @@ export default {
       status,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': ORIGIN, 'Cache-Control': age ? `public, max-age=${age}` : 'no-store' },
     });
-    const adding = url.pathname === '/basket' && req.method === 'POST';
+    const change = req.method === 'POST' && { '/basket': putIn, '/basket/out': takeOut }[url.pathname];
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': ORIGIN, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } });
-    if (req.method !== 'GET' && !adding) return send({ error: '받지 않는 요청이에요' }, 405);
+    if (req.method !== 'GET' && !change) return send({ error: '받지 않는 요청이에요' }, 405);
     try {
-      if (adding || url.pathname === '/search') {
-        if (req.headers.get('Origin') !== ORIGIN) return send({ error: '책탑에서만 담을 수 있어요' }, 403);
-        if (adding) return send(...await putIn(env, await req.json().catch(() => null)));
+      if (change || url.pathname === '/search') {
+        if (req.headers.get('Origin') !== ORIGIN) return send({ error: '책탑에서만 할 수 있어요' }, 403);
+        if (change) return send(...await change(env, await req.json().catch(() => null)));
         const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
         if (!q) return send([]);
         return await spend(env, 'search') ? send(await search(env, q)) : send({ error: '오늘은 더 찾을 수 없어요. 내일 다시 해 주세요.' }, 429);
