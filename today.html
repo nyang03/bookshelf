@@ -44,7 +44,10 @@ const now=async()=>{if(document.hidden)return;try{
     const d=el('div',null,{className:'now'}),x=el('div'),s=/^\d{6}/.test(b.d)&&`20${b.d.slice(0,2)}.${b.d.slice(2,4)}.${b.d.slice(4,6)} 시작`;
     if(b.c){const i=el('img',null,{alt:'',src:`${LIVE}/cover?t=${encodeURIComponent(b.t)}`});i.onerror=()=>i.remove();d.append(i)}
     x.append(el('small','지금 읽는 책'),el('b',b.t),el('span',[b.pub,b.p&&b.p+'쪽'].filter(Boolean).join(' · ')));if(s)x.append(el('span',s));
-    if(b.u){const go=el('a','내 책 페이지 열기',{href:b.u,target:'_blank',rel:'noopener',className:'go'});x.append(go)}
+    if(b.u){const go=el('a','내 책 페이지 열기',{href:b.u,target:'_blank',rel:'noopener',className:'go'});
+      // 휴대폰 노션 앱은 새 창 링크를 막기도 해요. 새 창이 안 열리면 앱 화면을 그 페이지로 옮겨요
+      if(matchMedia('(pointer:coarse)').matches)go.onclick=e=>{e.preventDefault();const w=window.open(b.u,'_blank');if(w)w.opener=null;else try{window.top.location.href=b.u}catch{location.href=b.u}};
+      x.append(go)}
     // 예스24 표지를 쓸 때는 출처와 상품 링크를 작게 남겨요
     if(b.y)get('/find?t='+encodeURIComponent(b.t)).then(f=>f.id&&d.append(el('a','표지 예스24',{href:`https://www.yes24.com/Product/Goods/${f.id}`,target:'_blank',rel:'noopener',className:'src'}))).catch(()=>{});
     d.append(x);return d}):[el('p','지금 읽는 책이 없어요. 노션에서 책크리스트를 읽는중으로 바꾸면 여기에 나와요.',{className:'msg'})]);
