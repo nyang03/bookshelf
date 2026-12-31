@@ -1,9 +1,11 @@
 // 노션 비밀 키를 공개하지 않고 책꽂이에 독서 기록을 보내 주는 서버
 //   GET /books        노션 도서DB의 책 목록
 //   GET /find?t=제목  목록에 있는 책의 예스24 정보 (상품 번호, 책 높이, 시리즈)
-//   GET /quotes       책 페이지의 '문장 수집' 표에서 무작위로 고른 문장
+//   GET /sentences    책 페이지의 '문장 수집' 표에서 모은 모든 문장 (문장 서랍)
+//   GET /quotes       그중 분홍색으로 칠한 문장에서 무작위로 고른 것 (메인 카드)
 //   GET /cover?t=제목 노션 책표지 이미지로 이동 (예스24에 없는 책)
 const BOOKS = 'a2d0d87c-1961-4a64-b293-290661097502';
+const GENRES = 'fbcd1d15-09ee-4ee7-8f9f-ff712e533a38';
 const PUBLISHERS = '4382500c-25a5-81cc-a269-000bb3d1af31';
 const ORIGIN = 'https://nyang03.github.io';
 const READ = ['완독', '추천', '재독'];
@@ -61,14 +63,31 @@ export function toBook(page, names) {
   };
 }
 
+// 분야 이름은 거의 안 바뀌니 한 시간에 한 번만 읽습니다. 못 읽어도 책 목록은 보냅니다
+let genreCache = { at: 0, names: new Map() };
+async function genres(env) {
+  if (Date.now() - genreCache.at > 3600e3) {
+    const old = genreCache.names;
+    genreCache = { at: Date.now(), names: old };
+    try {
+      genreCache.names = new Map((await query(env, GENRES, [])).map(p => [p.id, text(Object.values(p.properties).find(x => x.type === 'title' || x.title))]));
+    } catch (e) { console.error(e.message); genreCache.at -= 3300e3; }
+  }
+  return genreCache.names;
+}
+
 async function load(env) {
-  const [pubs, books] = await Promise.all([
+  const [pubs, books, genre] = await Promise.all([
     query(env, PUBLISHERS, ['이름']),
-    query(env, BOOKS, ['도서명', '페이지', '평점', '인생책', '독서기간', '시작일자', '책크리스트', '출판사', '책표지', '번호']),
+    query(env, BOOKS, ['도서명', '페이지', '평점', '인생책', '독서기간', '시작일자', '책크리스트', '출판사', '책표지', '번호', '분야']),
+    genres(env),
   ]);
   const names = new Map(pubs.map(p => [p.id, text(p.properties['이름'])]));
   covers = new Map(books.map(b => [text(b.properties['도서명']), fileUrl(b.properties['책표지'])]));
-  pages = books.map(b => ({ id: b.id, t: text(b.properties['도서명']) })).filter(b => b.t);
+  pages = books.map(b => ({
+    id: b.id, t: text(b.properties['도서명']), e: b.last_edited_time,
+    g: (b.properties['분야']?.relation || []).map(x => genre.get(x.id)).filter(Boolean),
+  })).filter(b => b.t);
   // 표지가 빈 책. 적는 중인 책을 건드리지 않게 3분 넘게 안 고친 것만 고릅니다
   empty = books.filter(b => !b.properties['책표지']?.files?.length && Date.now() - Date.parse(b.last_edited_time) > 180e3)
     .map(b => ({ id: b.id, book: toBook(b, names) })).filter(x => x.book.t);
@@ -113,49 +132,73 @@ function books(env) {
   return cache.wait;
 }
 
-// 책 페이지의 문장 표를 읽습니다. 표는 [페이지, 문장] 두 칸이고 첫 줄은 제목 줄이에요
-const LONG = 140; // 카드에 다 들어가지 않는 긴 문장은 건너뜁니다
-const plain = cell => (cell || []).map(t => t.plain_text).join('').trim();
-export function toQuotes(rows, t) {
-  return rows.map(r => r.table_row?.cells || []).filter(c => c.length === 2)
-    .map(c => ({ t, p: plain(c[0]), q: plain(c[1]) }))
-    .filter(x => x.q && x.q.length <= LONG && !/문장$/.test(x.q.slice(0, 5)));
+// 책 페이지의 '문장 수집' 표를 읽습니다. 표는 [페이지, 문장] 두 칸이고, 분홍색으로 칠한 줄은 h: 1
+const clean = x => {
+  const kept = [];
+  return x.replace(/<br\s*\/?>/g, '\n').replace(/\\([^\w\s])/g, (_, c) => `\uE000${kept.push(c) - 1}\uE001`)
+    .replace(/<[^>]+>/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/(\*\*|\*|~~|`)(\S(?:.*?\S)?)\1/g, '$2')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+    .replace(/\uE000(\d+)\uE001/g, (_, n) => kept[n]).replace(/[ \t]*\n[ \t]*/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+};
+export function toSentences(markdown) {
+  const out = [];
+  for (const [, table] of markdown.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/g)) {
+    for (const [, attr, row] of table.matchAll(/<tr([^>]*)>([\s\S]*?)<\/tr>/g)) {
+      const cells = [...row.matchAll(/<td([^>]*?)(?:\/>|>([\s\S]*?)<\/td>)/g)];
+      if (cells.length !== 2) continue;
+      const p = clean(cells[0][2] || ''), q = clean(cells[1][2] || '');
+      if (!q || (/문장$/.test(q) && q.length <= 5)) continue; // 빈 줄과 제목 줄
+      const pink = /color="pink/.test(attr + cells[0][1] + cells[1][1] + (cells[1][2] || ''));
+      out.push({ p, q, ...(pink && { h: 1 }) });
+    }
+  }
+  return out;
 }
-async function children(env, id) {
-  const r = await fetch(`https://api.notion.com/v1/blocks/${id}/children?page_size=100`, {
-    headers: { Authorization: `Bearer ${env.NOTION_TOKEN.trim()}`, 'Notion-Version': '2026-12-01' },
-  });
-  if (!r.ok) throw new Error(`notion ${r.status}`);
-  return (await r.json()).results;
+
+// 모은 문장은 Cloudflare KV에 저장하고, 그 뒤로 고친 책만 다시 읽습니다
+const KEY = 'sentences-1';
+let shelf = null, shelfAt = 0, collecting = false, collectAfter = 0;
+async function stored(env) {
+  if (!shelf || Date.now() - shelfAt > 30e3) {
+    shelf = (await env.SENTENCES.get(KEY, 'json')) || {};
+    shelfAt = Date.now();
+  }
+  return shelf;
 }
-const shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const quoted = new Map(); // 책마다 한 시간 동안 기억
-async function quotesOf(env, { id, t }) {
-  const old = quoted.get(id);
-  if (old && Date.now() - old.at < 3600e3) return old.list;
-  const table = (await children(env, id)).find(b => b.type === 'table' && b.table.table_width === 2);
-  const list = table ? toQuotes(await children(env, table.id), t) : [];
-  quoted.set(id, { at: Date.now(), list });
-  return list;
+// 노션의 수정 시각은 분 단위라서, 고친 지 1분이 지난 책만 읽어야 빠뜨리는 문장이 없습니다
+const stale = have => pages.filter(b => have[b.id]?.e !== b.e && Date.now() - Date.parse(b.e) > 60e3);
+async function collect(env) {
+  if (collecting || Date.now() < collectAfter) return;
+  collecting = true;
+  try {
+    const have = { ...(await stored(env)) }, todo = stale(have).slice(0, 12), gone = Object.keys(have).filter(id => !pages.some(b => b.id === id));
+    let changed = 0;
+    // 노션은 1초에 3번쯤만 읽을 수 있습니다
+    for (const b of todo) {
+      const wait = new Promise(z => setTimeout(z, 400));
+      const r = await fetch(`https://api.notion.com/v1/pages/${b.id}/markdown`, { headers: { Authorization: `Bearer ${env.NOTION_TOKEN.trim()}`, 'Notion-Version': '2026-03-11' } });
+      if (!r.ok) { console.error(`문장 ${r.status}`); collectAfter = Date.now() + 30e3; break; }
+      have[b.id] = { e: b.e, l: toSentences((await r.json()).markdown || '') };
+      changed++;
+      await wait;
+    }
+    if (pages.length) for (const id of gone) { delete have[id]; changed++; }
+    if (changed) { await env.SENTENCES.put(KEY, JSON.stringify(have)); shelf = have; shelfAt = Date.now(); }
+  } finally {
+    collecting = false;
+  }
 }
-let picked = { at: 0, wait: null };
-async function pick(env) {
+async function sentences(env) {
   await books(env);
-  // 노션은 1초에 3번쯤만 읽을 수 있어서, 한 번에 새 책 5권만 두 권씩 열고 전에 읽은 문장과 섞습니다
-  const old = [...quoted.values()].flatMap(x => x.list), got = [];
-  let error;
-  const todo = shuffle([...pages]).slice(0, 5);
-  await Promise.all([0, 1].map(async () => {
-    for (let b; !error && (b = todo.pop());) await quotesOf(env, b).then(l => got.push(...shuffle([...l]).slice(0, 3)), e => { error = e; });
-  }));
-  const list = [...new Map([...got, ...shuffle(old).slice(0, 16)].map(x => [x.q, x])).values()].slice(0, 20);
-  if (!list.length && error) throw error;
-  return shuffle(list);
+  const have = await stored(env);
+  return { todo: stale(have).length, b: pages.filter(b => have[b.id]?.l.length).map(b => ({ t: b.t, g: b.g, l: have[b.id].l })) };
 }
-function quotes(env) {
-  // 여러 명이 함께 열어도 10초에 한 번만 새로 고릅니다
-  if (!picked.wait || Date.now() - picked.at > 10e3) picked = { at: Date.now(), wait: pick(env) };
-  return picked.wait;
+const LONG = 140; // 메인 카드에 다 들어가지 않는 긴 문장은 건너뜁니다
+async function quotes(env) {
+  const all = (await sentences(env)).b.flatMap(b => b.l.filter(x => x.q.length <= LONG).map(x => ({ t: b.t, ...x })));
+  const pink = all.filter(x => x.h), from = pink.length >= 20 ? pink : all;
+  for (let i = from.length; i > 1;) { const j = Math.random() * i-- | 0; [from[i], from[j]] = [from[j], from[i]]; }
+  return from.slice(0, 20).map(({ t, p, q }) => ({ t, p, q }));
 }
 
 const norm = s => s.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
@@ -198,6 +241,11 @@ async function find(env, book) {
 }
 
 export default {
+  // 아무도 열지 않아도 5분마다 새로 적은 문장을 모읍니다
+  async scheduled(event, env) {
+    await books(env);
+    await collect(env);
+  },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const send = (body, status = 200, age = 0) => new Response(JSON.stringify(body), {
@@ -216,7 +264,11 @@ export default {
         if (empty.length) ctx.waitUntil(fillCovers(env));
         return send(rows);
       }
-      if (url.pathname === '/quotes') return send(await quotes(env));
+      if (url.pathname === '/quotes' || url.pathname === '/sentences') {
+        const out = await (url.pathname === '/quotes' ? quotes : sentences)(env);
+        ctx.waitUntil(collect(env));
+        return send(out);
+      }
       if (url.pathname === '/find') {
         // 노션에 적힌 책만 찾아 줍니다
         const book = (await books(env)).find(b => b.t === url.searchParams.get('t'));
