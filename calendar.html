@@ -78,4 +78,4 @@ const go=n=>{m+=n;if(m<1){m=12;y--}if(m>12){m=1;y++}draw()};$('pv').onclick=()=>
 const sync=async()=>{if(document.hidden)return;try{const r=await fetch(LIVE+'/books');if(!r.ok)throw 0;const x=await r.json(),j=JSON.stringify(x)+today();if(j!==last){last=j;l=x;draw()}}
 catch{if(!last&&!l.length){l=RAW.trim().split('\n').map(x=>{const[t,p,r,f,d]=x.split('|');return{t,p:+p||0,d,c:0}});draw()}}};
 sync();setInterval(sync,60e3);document.addEventListener('visibilitychange',sync);
-}</script></body></html>
+}</script><script src="fresh.js"></script></body></html>

@@ -41,4 +41,4 @@ catch{if(!last)show(RAW.trim().split('\n').map(l=>{const[t,p,r,f,d]=l.split('|')
 const go=n=>g.scrollBy({left:n*Math.max(134,Math.floor(g.clientWidth/134)*134),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 $('pv').onclick=()=>go(-1);$('nx').onclick=()=>go(1);
 rows();addEventListener('resize',rows);sync();setInterval(sync,60e3);document.addEventListener('visibilitychange',sync);
-}</script></body></html>
+}</script><script src="fresh.js"></script></body></html>

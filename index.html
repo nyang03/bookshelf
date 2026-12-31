@@ -133,4 +133,4 @@ const sync=async()=>{if(!LIVE||busy||document.hidden)return;busy=true;try{const 
 const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c)));for(const k in KEYS)PUB[k]=l.filter(b=>b.pub.replace(/\s/g,'').includes(KEYS[k])).map(b=>b.t);redraw()};
 use();last=j;const fresh=l.filter(b=>b.n&&!at(b.t,b.n)&&!asked.has(b.t+b.n)||!Y[b.t]&&!RAW.includes('\n'+b.t+'|')).slice(0,20);fresh.forEach(b=>asked.add(b.t+b.n));if(fresh.length){await Promise.all(fresh.map(meet));use()}}catch{}finally{busy=false}};
 sync();setInterval(sync,60000);document.addEventListener('visibilitychange',sync);
-}</script></body></html>
+}</script><script src="fresh.js"></script></body></html>

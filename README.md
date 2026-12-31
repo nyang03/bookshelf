@@ -21,6 +21,7 @@
 
 - `index.html`: 화면과 동작. 프레임워크 없이 HTML, CSS, JavaScript로 작성
 - `calendar.html`: 독서 달력
+- `fresh.js`: 새로 배포되면 저장된 옛 화면을 스스로 새로고침
 - `books.js`: 독서 기록과 전집 번호
 - `worker/index.js`: 비밀 키를 숨긴 채 노션 기록을 읽어 보내는 서버(Cloudflare Workers). 새 책은 예스24에서 찾고, 노션의 빈 책표지를 채움
 - `tools/sync.py`: 노션에서 읽은 기록을 `books.js`에 반영하고, 새 책의 책등과 크기를 예스24에서 찾음
