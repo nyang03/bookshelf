@@ -65,7 +65,7 @@ body{position:relative}
 <p class="note">책 정보와 이미지: <a href="https://www.yes24.com" target="_blank" rel="noopener" style="color:inherit">예스24</a></p>
 </main>
 <aside id="card" aria-live="polite" hidden><div><i id="sp"></i><img id="cv" alt="" hidden><div id="tx"></div><button id="pv" aria-label="이전 책">←</button><button id="nx" aria-label="다음 책">→</button></div></aside>
-<script src="books.js?6"></script><script src="link.js?8"></script><script src="records.js?3"></script>
+<script src="books.js?7"></script><script src="link.js?8"></script><script src="records.js?3"></script>
 <script>{
 const $=i=>document.getElementById(i),card=$('card'),main=document.querySelector('main');
 const shut=()=>{card.hidden=true;cur=-1;document.querySelector('.row .on')?.classList.remove('on')};
@@ -86,7 +86,7 @@ let B,by;
 const fill=l=>{B=l.sort((a,b)=>b.d.slice(0,6).localeCompare(a.d.slice(0,6)));by=new Map(B.map(b=>[b.t,b]))};
 fill(RAW.trim().split('\n').map(l=>make(...l.split('|').slice(0,5))));
 const slots=(n,m={},u={},yy={})=>Array.from({length:n},(_,i)=>by.has(m[i+1])?{...by.get(m[i+1]),no:i+1,...(yy[i+1]&&{v:yy[i+1]})}:{no:i+1,t:u[i+1]||'',blank:1,w:18+hash('w'+i*7)%14});
-const T=[['mine','내가 읽은 책'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스'],['munhak','문학동네'],['moonji','문학과지성'],['author','작가별'],['genre','분야별']];
+const T=[['mine','내가 읽은 책'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스'],['munhak','문학동네'],['moonji','문학과지성'],['hyundai','현대지성'],['author','작가별'],['genre','분야별']];
 let tab='mine',life=false,q='',flat=[],cur=-1;
 let R=150;
 const ht=b=>b.blank?R*.93:R*Math.min(1,Math.max(.74,b.v[2]/225)),mj=b=>tab==='moonji'&&b.no&&!b.blank&&cover(b),w=b=>Math.max(mj(b)?R*.09:b.blank&&R<104?3:4,Math.round((b.blank?Math.min(ht(b),97):ht(b))/400*(b.blank?b.w:b.v[1]||13+Math.min(b.p||200,900)/18)*10)/10);
@@ -175,6 +175,7 @@ if(tab==='wisdom'){const n=put(WP),l=pub('wisdom').filter(b=>!n.includes(b.t));s
 const poem=(k,name,n,m,u,who)=>{const read=put(m),l=pub(k).filter(b=>!read.includes(b.t));sum(read.length,`권을 ${name}에 꽂았어요`);group(name,`1~${n}번`,slots(n,m,u),k==='moonji'?JR:104);if(l.length)group(`그 밖에 읽은 ${who} 책`,l.length+'권',l);};
 if(tab==='munhak')poem('munhak','문학동네시인선',SIZE.md,MD,MDU,'문학동네');
 if(tab==='moonji')poem('moonji','문학과지성 시인선',SIZE.mj,MJ,MJU,'문학과지성사');
+if(tab==='hyundai'){const n=put(HD),l=pub('hyundai').filter(b=>!n.includes(b.t));sum(n.length,'권을 현대지성 클래식에 꽂았어요');group('현대지성 클래식',`1~${SIZE.hd}번`,slots(SIZE.hd,HD,HDU,HDY));if(l.length)group('그 밖에 읽은 현대지성 책',l.length+'권',l)}
 return main.offsetHeight<=innerHeight}
 function pick(i,stay){if(!flat[i])return shut();card.hidden=false;document.querySelector('.row .on')?.classList.remove('on');cur=i;const b=flat[i],at=document.querySelector(`[data-i="${i}"]`);at.classList.add('on');if(pages>1&&at.closest('.row').pg!==page)show(at.closest('.row').pg);
 const z=$('sp').style;z.width=Math.max(8,112/400*(b.blank?b.w:b.v[1]||30))+'px';z.backgroundColor=b.blank?'var(--blank)':b.v[3];z.backgroundImage=!b.blank&&b.v[1]?`url(${src(b.v[0])})`:'none';// 표지를 보여주고, 표지가 없거나 불러오지 못하면 책등을 보여줘요
@@ -194,14 +195,16 @@ $('q').oninput=e=>{q=e.target.value.trim();draw()};$('life').onclick=()=>{life=!
 let W0=0;const ro=new ResizeObserver(()=>{const n=$('shelf').clientWidth;if(n!==W0){W0=n;const c=cur,y=scrollY;draw();if(c>=0)pick(c);scrollTo(0,y)}});route();ro.observe($('shelf'));
 let H0=innerHeight;addEventListener('resize',()=>{if(innerHeight!==H0){H0=innerHeight;const c=cur,y=scrollY;draw();if(c>=0)pick(c);scrollTo(0,y)}});
 // 노션의 지금 기록으로 바꿔요. 달라진 게 없으면 화면을 다시 그리지 않아요
-const KEYS={minumsa:'민음사',changbi:'창비',wisdom:'위즈덤하우스',munhak:'문학동네',moonji:'문학과지성'};
+const KEYS={minumsa:'민음사',changbi:'창비',wisdom:'위즈덤하우스',munhak:'문학동네',moonji:'문학과지성',hyundai:'현대지성'};
 const redraw=()=>{const t=flat[cur]?.t,n=flat[cur]?.no,y=scrollY;draw();const i=!t&&!n?-1:flat.findIndex(b=>t?b.t===t:n&&b.no===n);if(i>=0)pick(i);scrollTo(0,y)};
 // 시리즈 번호를 알면 그 칸에 꽂아요. 이미 다른 책이 있는 칸은 건드리지 않아요
-const SLOT={MIN:[MIN,MINU,'min'],CB:[CB,CBU,'cb'],MD:[MD,MDU,'md'],MJ:[MJ,MJU,'mj'],WP:[WP,WPU,'wp'],YJ:[YJ,YJU,'yj'],SY:[SY,SYU,'sy']},plain=s=>s.toLowerCase().replace(/\s\d+$/,'').replace(/[^\p{L}\p{N}]/gu,'');
+const SLOT={MIN:[MIN,MINU,'min'],CB:[CB,CBU,'cb'],MD:[MD,MDU,'md'],MJ:[MJ,MJU,'mj'],WP:[WP,WPU,'wp'],YJ:[YJ,YJU,'yj'],SY:[SY,SYU,'sy'],HD:[HD,HDU,'hd']},plain=s=>s.toLowerCase().replace(/\s\d+$/,'').replace(/[^\p{L}\p{N}]/gu,'');
 // 노션 번호 칸에 적은 값(force)은 자동으로 찾은 번호보다 먼저예요
 const force=(t,n,slot)=>{const[m,,z]=SLOT[slot];if(m[n]&&m[n]!==t||n>999)return;for(const k in m)if(m[k]===t)delete m[k];m[n]=t;SIZE[z]=Math.max(SIZE[z],n)},
-at=(t,n)=>Object.values(SLOT).some(([m])=>m[n]===t),PSLOT={minumsa:'MIN',changbi:'CB',munhak:'MD',moonji:'MJ',wisdom:'WP'};
-const place=(t,no)=>{const k=no?.slot||'MIN',[m,u,z]=SLOT[k];if(Object.values(m).includes(t)||!no&&COMMON.has(t.replace(/\s\d+$/,'')))return;
+at=(t,n)=>Object.values(SLOT).some(([m])=>m[n]===t),PSLOT={minumsa:'MIN',changbi:'CB',munhak:'MD',moonji:'MJ',wisdom:'WP',hyundai:'HD'};
+// 고전은 출판사가 달라도 같은 작품이면 세계문학전집과 현대지성 클래식 칸을 모두 채워요
+const place=(t,no)=>{seat1(t,no);if(!no||no.slot==='MIN')seat1(t,{slot:'HD',n:0});if(no?.slot==='HD')seat1(t)};
+const seat1=(t,no)=>{const k=no?.slot||'MIN',[m,u,z]=SLOT[k];if(Object.values(m).includes(t)||!no&&COMMON.has(t.replace(/\s\d+$/,'')))return;
 const same=Object.keys(u).filter(n=>u[n]===t),ns=no?.n?[no.n]:same.length?same:plain(t).length>2||no?Object.keys(u).filter(n=>plain(u[n])===plain(t)):[];
 for(const n of ns)if(!m[n]&&n<=SIZE[z]+50){m[n]=t;SIZE[z]=Math.max(SIZE[z],n)}};
 // 처음 보는 책은 예스24에서 책등을 찾아요

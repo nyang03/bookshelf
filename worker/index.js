@@ -290,6 +290,7 @@ const SERIES = {
   CB: [/창비시선/, '창비\\s*시선'],
   MD: [/문학동네\s?시인선/, '문학동네\\s*시인선'],
   MJ: [/문학과지성 시인선/, '문학과\\s*지성사?\\s*시인선'],
+  HD: [/현대지성 클래식/, '현대\\s*지성\\s*클래식'],
 };
 export function number(item) {
   const names = (item.series || []).map(s => s.seriesName).join('/');

@@ -18,10 +18,10 @@ JS = Path(__file__).resolve().parent.parent / 'books.js'
 NOT_FOUND = 'SEARCH_001'
 READ = {'완독', '추천', '재독'}
 # 출판사 이름에 든 말 -> PUB 키
-PUBS = {'민음사': 'minumsa', '창비': 'changbi', '위즈덤하우스': 'wisdom', '문학동네': 'munhak', '문학과지성': 'moonji'}
+PUBS = {'민음사': 'minumsa', '창비': 'changbi', '위즈덤하우스': 'wisdom', '문학동네': 'munhak', '문학과지성': 'moonji', '현대지성': 'hyundai'}
 # 예스24 시리즈 이름 -> (칸 이름, 칸 수 이름)
 SERIES = {'민음사 세계문학전집': ('MIN', 'min'), '창비시선': ('CB', 'cb'), '위픽': ('WP', 'wp'),
-          '문학동네시인선': ('MD', 'md'), '문학과지성 시인선': ('MJ', 'mj')}
+          '문학동네시인선': ('MD', 'md'), '문학과지성 시인선': ('MJ', 'mj'), '현대지성 클래식': ('HD', 'hd')}
 
 
 def q(s):
