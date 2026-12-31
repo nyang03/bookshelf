@@ -7,7 +7,8 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#191919);--ink:light-dark(#22201e,#eeeae6);--sub:light-dark(#68625d,#aaa39c);--pink:light-dark(#b8336a,#ff8db5);--panel:light-dark(#fbf0f4,#2c2226);--board:light-dark(#ddd6d0,#4a4440)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;height:100vh;overflow:hidden;position:relative;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.45 "Gothic A1","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
-h1{flex:none;margin:0;padding:4px 4px 6px;font-size:16px}h1 span{font-weight:400;font-size:13px;color:var(--sub);margin-left:4px}
+h1{flex:none;margin:0;padding:4px 4px 6px;font-size:16px}h1 #add[hidden]{display:none}h1 #add{width:32px;height:32px;margin:-6px 0 -6px 4px;padding:0;border:0;border-radius:8px;background:none;color:var(--pink);font:400 22px/1 "Gothic A1",sans-serif;vertical-align:middle;cursor:pointer}@media(hover:hover){h1 #add:hover{background:var(--panel)}}
+h1 span{font-weight:400;font-size:13px;color:var(--sub);margin-left:4px}
 /* 책은 바닥부터 위로 쌓여요 */
 #pile{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-bottom:4px solid var(--board)}
 #pile button{flex:none;position:relative;overflow:hidden;border:0;padding:0;border-radius:2px;cursor:pointer;color:#fff;font:600 11px/1 "Gothic A1",sans-serif;text-align:left;transition:translate .15s}
@@ -22,11 +23,22 @@ footer{flex:none;font-size:11px;color:var(--sub);padding:3px 4px}
 a{color:var(--pink);font-size:13px}footer a{color:inherit;font-size:inherit}
 :focus-visible{outline:2px solid var(--pink);outline-offset:1px}
 .msg{margin:auto;color:var(--sub)}
+/* + 를 누르면 책을 찾는 창이 책탑 위를 덮어요 */
+#find{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;background:var(--bg)}#find[hidden]{display:none}
+#find form{flex:none;display:flex;align-items:center;border-bottom:1px solid var(--board)}
+#find input{flex:1;height:44px;border:0;padding:0 4px;background:none;color:inherit;font:16px "Gothic A1",sans-serif;outline:0}
+#find form button{flex:none;min-width:40px;height:44px;padding:0 8px;border:0;background:none;color:var(--pink);font:inherit;cursor:pointer}
+#find ul{flex:1;min-height:0;overflow-y:auto;margin:0;padding:0;list-style:none}
+#find li button{display:flex;gap:10px;align-items:center;width:100%;min-height:60px;padding:6px 4px;border:0;border-bottom:1px solid var(--panel);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+#find li button:disabled{cursor:default}#find li button.in{background:var(--panel)}
+#find img{flex:none;width:34px;height:48px;object-fit:contain}#find li span{display:block;font-size:12px;color:var(--sub)}#find li b{font-weight:600}
+#find p{margin:0;padding:10px 4px;font-size:13px;color:var(--sub)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<h1>책바구니<span id="n"></span></h1>
+<h1>책바구니<span id="n"></span><button id="add" type="button" hidden aria-label="책 담기">+</button></h1>
 <div id="pile"><p class="msg">불러오는 중이에요</p></div>
 <div id="card" hidden></div>
+<div id="find" role="dialog" aria-label="책바구니에 책 담기" hidden></div>
 <footer>책등 <a href="https://www.yes24.com" target="_blank" rel="noopener">예스24</a></footer>
 <script>{
 const $=i=>document.getElementById(i),P=$('pile'),C=$('card');
@@ -54,10 +66,29 @@ const draw=async d=>{const j=JSON.stringify(d);if(j===last)return;
   last=j;shut();L=next;L.filter(b=>!b.m).forEach((b,i)=>b.c=TONE[i%5]);$('n').textContent=L.length?L.length+'권':'';
   for(const b of L){b.e=el('button',null,{ariaLabel:[b.t,b.a].filter(Boolean).join(', '),ariaExpanded:'false',title:b.t});b.e.append(b.m||el('span',b.t));if(b.m)b.m.alt='';b.e.onclick=()=>show(b)}
   P.replaceChildren(...L.length?L.map(b=>b.e).reverse():[el('p','책바구니가 비어 있어요.',{className:'msg'})]);fit()};
+// + 로 책 담기: 예스24에서 찾은 책을 누르면 노션 책바구니에 적어요
+const LIVE='https://bookshelf.jamdark0530.workers.dev',F=$('find');let rest=0,turn=0;
+const ask=async(path,body)=>{let r;try{r=await fetch(LIVE+path,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch{throw{message:'지금은 연결되지 않아요.'}}
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw{message:d.error||'잠시 뒤에 다시 해 주세요.',code:r.status};return d};
+const close=()=>{turn++;F.hidden=true;F.replaceChildren();$('add').focus()};
+const bar=(props,go,ok)=>{const f=el('form'),x=el('button','✕',{type:'button',ariaLabel:'닫기',onclick:close}),i=el('input',null,{autocomplete:'off',required:true,...props}),b=el('button',ok);f.append(x,i,b);f.onsubmit=e=>{e.preventDefault();if(i.value.trim())go(i.value.trim(),i)};return[f,i]};
+const say=t=>el('p',t,{role:'status'});
+const look=()=>{const box=el('ul'),[f,i]=bar({type:'search',placeholder:'책 제목',ariaLabel:'책 제목',enterKeyHint:'search'},async v=>{const mine=++turn;box.replaceChildren(say('찾는 중이에요'));
+    try{const l=await ask('/search?q='+encodeURIComponent(v));if(mine!==turn)return;box.replaceChildren(...l.length?l.map(item):[say('찾는 책이 없어요.')])}catch(e){if(mine===turn)box.replaceChildren(say(e.message))}},'찾기');
+  F.replaceChildren(f,box);i.focus()};
+const item=x=>{const li=el('li'),b=el('button',null,{type:'button'}),d=el('div'),by=[x.a,x.p].filter(Boolean).join(' · '),s=el('span',by),im=el('img',null,{alt:'',src:`https://image.yes24.com/goods/${x.id}/M`});im.onerror=()=>{im.style.visibility='hidden'};
+  s.setAttribute('role','status');d.append(el('b',x.t),s);b.append(im,d);li.append(b);
+  b.onclick=async()=>{b.disabled=true;s.textContent='담는 중이에요';try{const r=await ask('/basket',x);rest=Date.now()+75e3;s.textContent='담았어요';b.className='in';try{localStorage.basket=JSON.stringify(r.list)}catch{}await draw(r.list)}
+    catch(e){s.textContent=e.message;if(e.code!==409)b.disabled=false}};return li};
+$('add').onclick=()=>{shut();F.hidden=false;look()};
+// 웹에 공개된 페이지(notion.site)에서는 방문자에게 + 를 보여주지 않아요
+const host=(()=>{try{return new URL(location.ancestorOrigins?.length?[...location.ancestorOrigins].pop():document.referrer).hostname}catch{return''}})();
+$('add').hidden=!(/(^|\.)notion\.(so|com)$/.test(host)||!host&&window!==window.parent&&(/Notion|Electron|; wv\)/.test(navigator.userAgent)||!/Safari\/|Firefox\//.test(navigator.userAgent)));
+F.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();close()}});
 // 지난번 책탑을 먼저 보여주고, 새 목록을 받으면 다시 쌓아요
-const load=async()=>{if(document.hidden)return;try{
-  const r=await fetch('https://bookshelf.jamdark0530.workers.dev/basket');if(!r.ok)throw r.status;
-  const d=await r.json();try{localStorage.basket=JSON.stringify(d)}catch{}await draw(d);
+const load=async()=>{if(document.hidden||Date.now()<rest)return;try{
+  const r=await fetch(LIVE+'/basket');if(!r.ok)throw r.status;
+  const d=await r.json();if(Date.now()<rest)return;try{localStorage.basket=JSON.stringify(d)}catch{}await draw(d);
 }catch{if(!last)P.replaceChildren(el('p','지금은 책바구니를 읽지 못해요.',{className:'msg'}))}};
 addEventListener('click',e=>{if(!e.target.closest('#pile button,#card'))shut()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&open){const b=open;shut();b.e.focus()}});

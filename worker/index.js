@@ -5,6 +5,8 @@
 //   GET /quotes       그중 분홍색으로 칠한 문장에서 무작위로 고른 것 (메인 카드)
 //   GET /page?id=&now=1    책 한 권의 정보와 한줄평, 모은 문장, 꼬리 물기 (책을 누르면 뜨는 창)
 //   GET /basket       책바구니에 담아 둔 책 (책탑)
+//   GET /search?q=   책바구니에 담을 책을 예스24에서 찾기
+//   POST /basket      책바구니에 책 담기 (/search에서 찾은 책만, 하루 30권까지)
 //   GET /cover?t=제목 노션 책표지 이미지로 이동 (예스24에 없는 책)
 const BOOKS = 'a2d0d87c-1961-4a64-b293-290661097502';
 const GENRES = 'fbcd1d15-09ee-4ee7-8f9f-ff712e533a38';
@@ -354,6 +356,59 @@ function inBasket(env) {
   return basket.wait;
 }
 
+// 담기 버튼은 공개 페이지에서 숨기지만, 서버 주소는 누구나 알 수 있습니다.
+// 그래서 예스24에서 찾은 책만 담을 수 있게 표시(sig)를 확인하고, 하루에 할 수 있는 횟수를 정해 둡니다
+const mark = async (env, x) => {
+  const enc = new TextEncoder(), key = await crypto.subtle.importKey('raw', enc.encode('basket:' + env.NOTION_TOKEN.trim()), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return [...new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(JSON.stringify([x.id, x.t, x.a, x.h]))))].map(n => n.toString(16).padStart(2, '0')).join('').slice(0, 32);
+};
+const DAILY = { search: 200, add: 30 };
+async function spend(env, kind) {
+  const key = `${kind}-${new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)}`, n = +(await env.SENTENCES.get(key)) || 0;
+  if (n >= DAILY[kind]) return false;
+  await env.SENTENCES.put(key, String(n + 1), { expirationTtl: 2 * 86400 });
+  return true;
+}
+const bare = s => String(s || '').replace(/\[.*?\]|\(.*?\)/g, '').replace(/[_\s]+/g, ' ').trim();
+export function toResults(items) {
+  const seen = new Set(), out = [];
+  for (const x of items) {
+    const t = bare(x.title), a = bare((x.author || '').split(/ (?:저|등저|글|원저|편저|공저)(?:\/|\s|$)/)[0]), k = norm(t) + norm(a);
+    if (!t || seen.has(k)) continue;
+    seen.add(k);
+    out.push({ id: x.itemId, t, a, p: x.publisher || '', h: x.length >= 120 && x.length <= 320 ? x.length : 210 });
+  }
+  return out.slice(0, 10);
+}
+async function search(env, q) {
+  const url = new URL('https://apis.yes24.com/v1/goods/itemList');
+  url.search = new URLSearchParams({ query: q, category: 'BOOK', pageSize: 20, detail: 'Y' });
+  const d = await (await fetch(url, { headers: { 'X-Api-Key': env.YES24_KEY.trim() } })).json();
+  if (!d.success && d.errorCode !== 'SEARCH_001') throw new Error(`yes24 ${d.errorCode}`);
+  return Promise.all(toResults(d.data?.items || []).map(async x => ({ ...x, sig: await mark(env, x) })));
+}
+async function putIn(env, x) {
+  if (typeof x?.sig !== 'string' || x.sig !== await mark(env, x)) return [{ error: '다시 찾아서 담아 주세요.' }, 400];
+  const { t, a } = x;
+  const read = await books(env), now = await loadBasket(env);
+  // 읽은 책은 책탑에서 숨기니 담지 않습니다
+  if (read.some(b => alike(t, b.t) >= 0.9 && wrote(a, b.a.join(' ')))) return [{ error: '이미 책장에 있는 책이에요.' }, 409];
+  if ([...now, ...(basket.out || [])].some(b => norm(b.t) === norm(t))) return [{ error: '이미 책바구니에 있어요.' }, 409];
+  if (!await spend(env, 'add')) return [{ error: '오늘은 더 담을 수 없어요. 내일 다시 해 주세요.' }, 429];
+  const r = await fetch('https://api.notion.com/v1/pages', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.NOTION_TOKEN.trim()}`, 'Notion-Version': '2026-12-01', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ parent: { type: 'data_source_id', data_source_id: BASKET }, properties: { title: { title: [{ text: { content: a ? `${t}_${a}` : t } }] } } }),
+  });
+  if (!r.ok) {
+    console.error(`담기 ${r.status} ${(await r.text()).slice(0, 200)}`);
+    return [{ error: r.status === 403 ? "노션 연결에 '콘텐츠 입력' 권한이 필요해요." : '노션에 담지 못했어요. 잠시 뒤에 다시 해 주세요.' }, 502];
+  }
+  const list = [...now, { t, a, i: [[x.id, x.h]] }];
+  basket.out = list; basket.at = Date.now() - 50e3; // 10초 뒤에 노션에서 다시 읽습니다
+  return [{ list }, 200];
+}
+
 export default {
   // 아무도 열지 않아도 5분마다 새로 적은 문장을 모읍니다
   async scheduled(event, env) {
@@ -366,8 +421,17 @@ export default {
       status,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': ORIGIN, 'Cache-Control': age ? `public, max-age=${age}` : 'no-store' },
     });
-    if (req.method !== 'GET') return send({ error: 'GET만 받아요' }, 405);
+    const adding = url.pathname === '/basket' && req.method === 'POST';
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': ORIGIN, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } });
+    if (req.method !== 'GET' && !adding) return send({ error: '받지 않는 요청이에요' }, 405);
     try {
+      if (adding || url.pathname === '/search') {
+        if (req.headers.get('Origin') !== ORIGIN) return send({ error: '책탑에서만 담을 수 있어요' }, 403);
+        if (adding) return send(...await putIn(env, await req.json().catch(() => null)));
+        const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
+        if (!q) return send([]);
+        return await spend(env, 'search') ? send(await search(env, q)) : send({ error: '오늘은 더 찾을 수 없어요. 내일 다시 해 주세요.' }, 429);
+      }
       // 비밀 값이 들어 있는지만 알려 줍니다 (이름이 비슷한 것도 세어 오타를 찾기 쉽게)
       if (url.pathname === '/health') {
         const like = re => Object.keys(env).filter(k => re.test(k)).length;
