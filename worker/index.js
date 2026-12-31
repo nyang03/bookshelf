@@ -100,6 +100,11 @@ export default {
     });
     if (req.method !== 'GET') return send({ error: 'GET만 받아요' }, 405);
     try {
+      // 비밀 값이 들어 있는지만 알려 줍니다 (이름이 비슷한 것도 세어 오타를 찾기 쉽게)
+      if (url.pathname === '/health') {
+        const like = re => Object.keys(env).filter(k => re.test(k)).length;
+        return send({ NOTION_TOKEN: !!env.NOTION_TOKEN, YES24_KEY: !!env.YES24_KEY, notionLike: like(/notion/i), yesLike: like(/yes/i), total: Object.keys(env).length });
+      }
       if (url.pathname === '/books') return send(await books(env));
       if (url.pathname === '/find') {
         // 노션에 적힌 책만 찾아 줍니다
