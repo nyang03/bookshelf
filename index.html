@@ -103,10 +103,14 @@ let MR=150,page=0,pages=1;
 const rows=()=>[...document.querySelectorAll('.row')];
 const show=n=>{page=n;$('pt').textContent=`${n+1} / ${pages}`;rows().forEach(r=>{r.hidden=r.pg!==n});$('shelf').querySelectorAll('section').forEach(s=>{s.hidden=!s.querySelector('.row:not([hidden])')})};
 const split=()=>{const S=[...$('shelf').querySelectorAll('section')],m=S.map(s=>[s.querySelector('h2').offsetHeight+34,[...s.querySelectorAll('.row')].map(r=>r.offsetHeight+10)]);
-$('pg').hidden=false;S.forEach(s=>{s.hidden=true});const room=innerHeight-main.offsetHeight;let n=0,x=0;
-S.forEach((s,i)=>{let head=m[i][0];s.querySelectorAll('.row').forEach((r,k)=>{const h=m[i][1][k];if(x&&x+head+h>room){n++;x=0;head=m[i][0]}r.pg=n;x+=head+h;head=0})});pages=n+1;$('pg').hidden=pages<2;show(0)};
+$('pg').hidden=false;S.forEach(s=>{s.hidden=true});const room=innerHeight-main.offsetHeight;let n=0,x=0,cut=0;
+S.forEach((s,i)=>{let head=m[i][0];const all=m[i][1].reduce((p,c)=>p+c,head);if(all>room)cut++;else if(x&&x+all>room){n++;x=0} // 한 장에 들어가는 묶음은 나누지 않아요
+s.querySelectorAll('.row').forEach((r,k)=>{const h=m[i][1][k];if(x&&x+head+h>room){n++;x=0;head=m[i][0]}r.pg=n;x+=head+h;head=0})});pages=n+1;$('pg').hidden=pages<2;show(0);return !cut};
 function draw(){pages=1;let ok;for(MR of[150,140,130,120,110])if((ok=paint())||tab!=='mine'&&tab!=='author')break;
-if(!ok&&flat.length){if(tab==='mine'||tab==='author'){MR=150;paint()}split()}}
+if(ok||!flat.length)return;
+// 한 해의 책은 한 장에 모이게, 필요하면 책을 조금 더 줄여요
+if(tab==='mine')for(MR of[150,140,130,120,110,100,90,80]){paint();if(split())return}
+if(tab==='mine'||tab==='author'){MR=150;paint()}split()}
 const turn=d=>{if(pages<2)return;shut();show((page+d+pages)%pages)};
 $('pp').onclick=()=>turn(-1);$('pn').onclick=()=>turn(1);
 function paint(){shut();$('pg').hidden=true;flat=[];$('shelf').replaceChildren();$('tools').hidden=tab!=='mine';
