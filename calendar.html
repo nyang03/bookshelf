@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>독서 달력</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191919);--ink:light-dark(#22201e,#eeeae6);--sub:light-dark(#68625d,#aaa39c);--pink:light-dark(#b8336a,#ff8db5);--soft:light-dark(#fbf0f4,#2c2226);--line:light-dark(#eee6e8,#33292d)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;padding:0 4px 8px;background:var(--bg);color:var(--ink);font:15px/1.5 "Gothic A1","Apple SD Gothic Neo",sans-serif}
+/* 노션이 오른쪽 위에 편집 버튼을 띄워서 화살표는 제목 옆에 둬요 */
+header{display:flex;align-items:center;min-height:44px;flex-wrap:wrap}
+header b{font-size:17px;min-width:112px}header span{color:var(--sub);font-size:13px}header a{color:inherit}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+header button{width:44px;height:44px;color:var(--pink);font-size:18px}header button:disabled{opacity:.3;cursor:default}
+.wk{display:grid;grid-template-columns:repeat(14,1fr);column-gap:0;row-gap:3px;margin-bottom:6px}
+.w{grid-column:span 2;text-align:center;color:var(--sub);font-size:12px}
+.d{grid-column:span 2;grid-row:1;position:relative;height:clamp(70px,13vw,112px);margin:0 2px;border-radius:6px;display:flex;justify-content:center;overflow:hidden}
+.d.x{border:1px solid var(--line)}.d.on{background:var(--soft)}
+.d.t{outline:2px solid var(--pink);outline-offset:-2px}
+.d small{position:absolute;left:6px;top:2px;font-size:11px;color:var(--sub);z-index:2;pointer-events:none}
+.d.on small{color:#fff;background:#0009;border-radius:4px;padding:0 4px;left:3px;top:3px}
+.em .d{height:52px}
+.d a{height:100%;display:flex;color:inherit;text-decoration:none;font-size:10px;line-height:1.3;word-break:keep-all}
+.d a.no{padding:22px 4px 2px;overflow:hidden}
+.d img{height:100%;max-width:100%;object-fit:cover}
+.d.m a{width:58%;margin:0 -8%}.d.m img{width:100%;box-shadow:0 0 5px #0006}
+/* 읽은 기간 마스킹테이프: 살짝 비치는 종이, 무늬, 톱니처럼 뜯긴 끝 */
+.tp{height:19px;margin:0 1px;padding:0 9px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;font-weight:600;line-height:20px;color:#43343a;text-decoration:none;background:var(--p) var(--c);transform:rotate(var(--r));
+--z:4px;clip-path:polygon(var(--z) 0,calc(100% - var(--z)) 0,100% 17%,calc(100% - var(--z)) 33%,100% 50%,calc(100% - var(--z)) 67%,100% 83%,calc(100% - var(--z)) 100%,var(--z) 100%,0 83%,var(--z) 67%,0 50%,var(--z) 33%,0 17%)}
+.tp.s{padding:0}
+#y{display:flex;align-items:flex-end;gap:4px;margin-top:10px;height:84px}
+#y button{flex:1;padding:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:11px;color:var(--sub)}
+#y i{width:100%;max-width:46px;background:light-dark(#f0c3d4,#6b3a4d);border-radius:4px 4px 0 0;min-height:2px}
+#y .on{color:var(--pink);font-weight:800}#y .on i{background:var(--pink)}
+:focus-visible{outline:2px solid var(--pink);outline-offset:-2px}
+</style></head><body>
+<header><b id="h">독서 달력</b><button id="pv" aria-label="이전 달">←</button><button id="nx" aria-label="다음 달">→</button><span id="s">불러오는 중이에요</span></header>
+<main id="g"></main><div id="y" role="group" aria-label="달마다 읽은 권수"></div>
+<script src="books.js"></script>
+<script>{
+const LIVE='https://bookshelf.jamdark0530.workers.dev',$=i=>document.getElementById(i),el=(t,x,p)=>Object.assign(document.createElement(t),x!=null&&{textContent:x},p);
+let l=[],last='';const now=()=>new Date();let y=now().getFullYear(),m=now().getMonth()+1;
+const ymd=(y,m,d)=>[y%100,m,d].map(n=>String(n).padStart(2,'0')).join('');
+const today=()=>{const n=now();return ymd(n.getFullYear(),n.getMonth()+1,n.getDate())};
+const of=(y,m)=>l.filter(b=>b.d.length===6&&b.d.startsWith(ymd(y,m,1).slice(0,4)));
+// 마스킹테이프 색과 무늬. 이어 읽은 책끼리 색이 달라지게 차례로 써요
+const W='#ffffff8c',TAPE=[['#f7bfd2',`repeating-linear-gradient(45deg,${W} 0 4px,#0000 4px 10px)`],['#bfe0d2',`radial-gradient(${W} 28%,#0000 32%) 0 0/9px 9px`],['#fbdf9d',`repeating-linear-gradient(90deg,${W} 0 3px,#0000 3px 9px)`],['#c5d3f3',`repeating-linear-gradient(0deg,${W} 0 2px,#0000 2px 7px)`],['#dcc8ee',`repeating-linear-gradient(-45deg,${W} 0 3px,#0000 3px 8px)`],['#f9c9ae',`radial-gradient(${W} 22%,#0000 26%) 0 0/7px 7px`]];
+const link=(b,props)=>{const u=b.u||(Y[b.t]?.[0]?`https://www.yes24.com/product/goods/${Y[b.t][0]}`:''),a=el(u?'a':'div',null,{title:b.t,...props});
+  if(u){a.href=u;a.target='_blank';a.rel='noopener';
+    // 휴대폰 앱에서는 새 창이 막힐 수 있어서, 막히면 바로 이동해요
+    if(matchMedia('(pointer:coarse)').matches)a.onclick=e=>{e.preventDefault();const w=window.open(u,'_blank');if(w)w.opener=null;else try{window.top.location.href=u}catch{location.href=u}}}
+  return a};
+const cover=b=>{const a=link(b),id=Y[b.t]?.[0],from=[id&&`https://image.yes24.com/goods/${id}/L`,b.c&&`${LIVE}/cover?t=${encodeURIComponent(b.t)}`].filter(Boolean),im=el('img',null,{alt:b.t});
+  im.onerror=()=>{const u=from.shift();if(u)im.src=u;else{a.className='no';a.textContent=b.t}};a.append(im);im.onerror();return a};
+const draw=()=>{const a=of(y,m),n=new Date(y,m,0).getDate(),f=new Date(y,m-1,1).getDay(),T=today(),A=ymd(y,m,1),Z=ymd(y,m,n);
+  $('h').textContent=`${y}년 ${m}월`;
+  $('s').replaceChildren(a.length?`${a.length}권 · ${a.reduce((n,b)=>n+(b.p||0),0).toLocaleString()}쪽 · 표지 `:'다 읽은 책이 없는 달이에요 · 표지 ',el('a','예스24',{href:'https://www.yes24.com',target:'_blank',rel:'noopener'}));
+  // 이틀 넘게 읽은 책과 지금 읽는 책의 기간. 한 줄에 겹치지 않게 나눠 붙여요
+  const tapes=l.filter(b=>b.s&&(b.now||b.d.length===6)).map(b=>({b,s:b.s,e:b.d.length===6?b.d:T,open:b.d.length!==6})).filter(t=>(t.s<t.e||t.open&&t.s===t.e)&&t.s<=Z&&t.e>=A).sort((p,q)=>p.s.localeCompare(q.s)||p.e.localeCompare(q.e));
+  tapes.forEach((t,i)=>{t.k=i%TAPE.length;
+    t.from=t.s<A?0:(f+ +t.s.slice(4)-1)*2+1;t.to=t.e>Z?(f+n)*2:(f+ +t.e.slice(4)-1)*2+(t.open?2:1);if(t.s<A)t.from=f*2});
+  const out=[el('div',null,{className:'wk'})];out[0].append(...[...'일월화수목금토'].map(x=>el('div',x,{className:'w'})));
+  for(let w=0;w*7<f+n;w++){const r=el('div',null,{className:'wk'}),lanes=[];
+    for(let i=0;i<7;i++){const d=w*7+i-f+1;if(d<1||d>n)continue;const k=ymd(y,m,d),bs=a.filter(b=>b.d===k),e=el('div',null,{className:`d ${bs.length?'on':'x'}${bs.length>1?' m':''}${k===T?' t':''}`});
+      e.style.gridColumn=`${i*2+1}/span 2`;e.append(el('small',d),...bs.map(cover));r.append(e)}
+    if(!r.querySelector('.on'))r.classList.add('em'); // 표지가 없는 주는 낮게
+    for(const t of tapes){const p=Math.max(t.from,w*14)-w*14,q=Math.min(t.to,w*14+14)-w*14;if(q<=p)continue;
+      let n=lanes.findIndex(x=>x<=p);if(n<0)n=lanes.length;lanes[n]=q;
+      const e=link(t.b,{className:'tp'+(q-p<2?' s':''),textContent:q-p<2?'':t.b.t+(t.open?' 읽는 중':'')});
+      e.ariaLabel=`${t.b.t} 읽은 기간`;e.style.cssText=`grid-column:${p+1}/${q+1};grid-row:${n+2};--c:${TAPE[t.k][0]};--p:${TAPE[t.k][1]};--r:${q-p>6?0:t.k%2?.6:-.6}deg`;r.append(e)}
+    out.push(r)}
+  $('g').replaceChildren(...out);
+  const N=Array.from({length:12},(_,i)=>of(y,i+1).length),M=Math.max(1,...N);
+  $('y').replaceChildren(...N.map((n,i)=>{const b=el('button',null,{className:i+1===m?'on':'',ariaLabel:`${i+1}월 ${n}권`,onclick:()=>{m=i+1;draw()}}),bar=el('i');bar.style.height=n/M*44+'px';b.append(n||'',bar,`${i+1}월`);return b}));
+  const first=l.reduce((x,b)=>b.d.length===6&&b.d<x?b.d:x,T).slice(0,4),c=A.slice(0,4);$('pv').disabled=c<=first;$('nx').disabled=c>=T.slice(0,4)};
+const go=n=>{m+=n;if(m<1){m=12;y--}if(m>12){m=1;y++}draw()};$('pv').onclick=()=>go(-1);$('nx').onclick=()=>go(1);
+const sync=async()=>{if(document.hidden)return;try{const r=await fetch(LIVE+'/books');if(!r.ok)throw 0;const x=await r.json(),j=JSON.stringify(x)+today();if(j!==last){last=j;l=x;draw()}}
+catch{if(!last&&!l.length){l=RAW.trim().split('\n').map(x=>{const[t,p,r,f,d]=x.split('|');return{t,p:+p||0,d,c:0}});draw()}}};
+sync();setInterval(sync,60e3);document.addEventListener('visibilitychange',sync);
+}</script></body></html>
