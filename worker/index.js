@@ -3,7 +3,7 @@
 //   GET /find?t=제목  목록에 있는 책의 예스24 정보 (상품 번호, 책 높이, 시리즈)
 //   GET /sentences    책 페이지의 '문장 수집' 표에서 모은 모든 문장 (문장 서랍)
 //   GET /quotes       그중 분홍색으로 칠한 문장에서 무작위로 고른 것 (메인 카드)
-//   GET /page?id=    책 한 권의 정보와 한줄평, 모은 문장, 꼬리 물기 (책을 누르면 뜨는 창)
+//   GET /page?id=&now=1    책 한 권의 정보와 한줄평, 모은 문장, 꼬리 물기 (책을 누르면 뜨는 창)
 //   GET /basket       책바구니에 담아 둔 책 (책탑)
 //   GET /cover?t=제목 노션 책표지 이미지로 이동 (예스24에 없는 책)
 const BOOKS = 'a2d0d87c-1961-4a64-b293-290661097502';
@@ -200,6 +200,7 @@ const readPage = async (env, id) => {
   const m = (await r.json()).markdown || '';
   return { v: FORM, l: toSentences(m), ...toNotes(m) };
 };
+const live = new Map(); // 방금 읽은 페이지는 5초 동안 다시 읽지 않습니다
 const FORM = 2; // 저장하는 모양이 바뀌면 올립니다. 예전 모양으로 저장된 책은 차례로 다시 읽습니다
 
 // 모은 문장은 Cloudflare KV에 저장하고, 그 뒤로 고친 책만 다시 읽습니다
@@ -380,13 +381,17 @@ export default {
         return send(rows);
       }
       if (url.pathname === '/page') {
-        // 저장해 둔 것만 읽어서 노션을 기다리지 않고 바로 보냅니다
+        // 저장해 둔 것을 바로 보내고, now=1이면 노션에서 지금 내용을 읽어 보냅니다
         const id = url.searchParams.get('id') || '', bare = s => s.replaceAll('-', '');
         const [rows, have] = await Promise.all([cache.rows || kept(env).then(l => l || books(env, ctx)), stored(env)]);
         const b = /^[0-9a-f]{32}$/.test(id) && rows.find(x => x.u.endsWith(id));
         if (!b) return send({ error: '목록에 없는 책이에요' }, 404);
         let p = have[Object.keys(have).find(k => bare(k) === id)];
-        if (p?.v !== FORM) p = await readPage(env, id).catch(() => p); // 아직 다시 읽지 않은 책은 지금 읽습니다
+        if (p?.v !== FORM || url.searchParams.has('now')) {
+          const got = live.get(id);
+          if (got && Date.now() - got.at < 5e3) p = got.p;
+          else p = await readPage(env, id).then(p => { if (live.size > 200) live.clear(); live.set(id, { at: Date.now(), p }); return p; }).catch(() => p);
+        }
         return send({ b, l: p?.l || [], w: p?.w || '', n: p?.n || [] });
       }
       if (url.pathname === '/basket') return send(await inBasket(env));

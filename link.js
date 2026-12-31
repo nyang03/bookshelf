@@ -27,7 +27,7 @@ const style=()=>{if(document.getElementById('pagecss'))return;document.head.appe
 #page li div{font-family:"Gowun Batang","Apple SD Gothic Neo",serif;white-space:pre-line;line-height:1.65;min-width:0;overflow-wrap:anywhere}#page .p div{background:light-dark(#fbf0f4,#33262b);border-radius:6px;padding:2px 10px;margin:-2px 0}
 #page .one{text-align:left;font-size:14px;color:inherit;margin:0 0 16px;padding:10px 12px;border-radius:6px;background:light-dark(#fbf3db,#372e20);white-space:pre-line;overflow-wrap:anywhere}
 #page .m{color:light-dark(#68625d,#aaa39c);margin:8px 0}`,{id:'pagecss'}))};
-const load=async id=>{const s=seen.get(id);if(s&&Date.now()-s.at<6e4)return s.d;const r=await fetch(`${LIVE}/page?id=${id}`);if(!r.ok)throw r.status;const d=await r.json();seen.set(id,{at:Date.now(),d});return d};
+const load=async(id,now)=>{const r=await fetch(`${LIVE}/page?id=${id}${now?'&now=1':''}`);if(!r.ok)throw r.status;const d=await r.json();seen.set(id,d);return d};
 const show=async(id,y)=>{style();shut();const mine=++turn;back=document.activeElement;
   const w=el('div',null,{tabIndex:-1}),nav=el('nav'),x=el('button','✕',{type:'button',ariaLabel:'닫기',onclick:shut});
   // 글을 고치고 싶을 때만 노션으로 가요
@@ -37,15 +37,19 @@ const show=async(id,y)=>{style();shut();const mine=++turn;back=document.activeEl
   // 틀이 화면보다 길 수 있어서 누른 자리 가까이에 띄워요
   const seat=()=>{const h=w.offsetHeight;w.style.top=Math.max(8,Math.min(y-h/2,innerHeight-h-8))+'px'};
   box.onclick=e=>{e.stopPropagation();if(e.target===box)shut()};document.body.append(box);seat();w.focus({preventScroll:true});
-  let d;try{d=await load(id)}catch{if(mine===turn){w.lastChild.textContent='지금은 책을 읽지 못해요. 잠시 뒤에 다시 눌러 주세요.';seat()}return}
-  if(mine!==turn)return;const b=d.b,h=el('header'),dl=el('dl'),row=(k,v)=>v&&dl.append(el('dt',k),el('dd',v));
+  // 저장해 둔 내용을 먼저 보여주고, 그동안 노션에서 방금 고친 내용을 읽어서 달라졌으면 바꿔요
+  let drawn='';
+  const draw=(d,wait)=>{const j=JSON.stringify([d.b,d.w,d.l,d.n,wait&&!d.l.length]);if(mine!==turn||j===drawn)return;drawn=j;const b=d.b,h=el('header'),dl=el('dl'),row=(k,v)=>v&&dl.append(el('dt',k),el('dd',v));
   if(b.c){const i=el('img',null,{alt:'',src:`${LIVE}/cover?t=${encodeURIComponent(b.t)}`});i.onload=seat;i.onerror=()=>i.remove();h.append(i)}
   h.append(el('h2',b.t));box.setAttribute('aria-label',b.t);const done=b.d.length===6;
   row('저자',b.a.join(', '));row('출판사',b.pub);row('분야',b.g.join(', '));row('평점','⭐'.repeat(b.r));row('독서기간',done?[...new Set([day(b.s||b.d),day(b.d)])].join(' ~ '):day(b.d)+' ~');row('페이지',b.p?b.p+'쪽':'');row('표시',[b.f&&'인생책',b.k&&'추천'].filter(Boolean).join(', '));
   const list=l=>{const ul=el('ul');ul.append(...l.map(s=>{const li=el('li',null,{className:s.h?'p':''});if(s.p!=null)li.append(el('small',s.p));li.append(el('div',s.q));return li}));return ul};
-  w.lastChild.remove();w.append(h,dl);if(d.w)w.append(el('p',d.w,{className:'one'}));
-  w.append(el('h3','문장 수집'),d.l.length?list(d.l):el('p','아직 모은 문장이 없어요.',{className:'m'}));
-  if(d.n?.length)w.append(el('h3','꼬리 물기'),list(d.n.map(q=>({q}))));seat()};
+  const y0=w.scrollTop;while(w.children.length>1)w.lastChild.remove();w.append(h,dl);if(d.w)w.append(el('p',d.w,{className:'one'}));
+  w.append(el('h3','문장 수집'),d.l.length?list(d.l):el('p',wait?'문장을 불러오는 중이에요':'아직 모은 문장이 없어요.',{className:'m'}));
+  if(d.n?.length)w.append(el('h3','꼬리 물기'),list(d.n.map(q=>({q}))));seat();w.scrollTop=y0};
+  let fresh=false;const now=load(id,true).then(d=>{fresh=true;draw(d)});now.catch(()=>{});
+  try{const d=seen.get(id)||await load(id);if(!fresh)draw(d,true)}catch{}
+  try{await now}catch{const d=seen.get(id);if(d)draw(d);else if(mine===turn){w.lastChild.textContent='지금은 책을 읽지 못해요. 잠시 뒤에 다시 눌러 주세요.';seat()}}};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&box){e.stopImmediatePropagation();shut()}},true);
 
 const tab=x=>{const w=window.open(x,'_blank');if(w)w.opener=null;return w},here=x=>{try{window.top.location.href=x}catch{tab(x)||(location.href=x)}};
