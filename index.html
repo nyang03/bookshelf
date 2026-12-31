@@ -32,7 +32,7 @@ button,input{font:inherit;color:inherit}
 .row .mj{background-size:4500% 100%;background-position:16.6% 0}
 #shelf .low{margin-bottom:6px}#shelf.mine h2{margin:14px 0 6px}
 .row .half{opacity:.4}
-/* 인생책은 책 위에 형광펜으로 찍은 듯 번진 점을 찍어요 */
+/* 인생책과 추천하는 책은 책 위에 형광펜으로 찍은 듯 번진 점을 찍어요 */
 .row .lf{position:relative;overflow:visible}.row .lf::before{content:'';position:absolute;left:50%;bottom:100%;width:9px;height:9px;translate:-50% 0;background:radial-gradient(closest-side,#ff7300 15%,#ff7a0ab8 48%,#ff8a1f38 78%,#ff8a1f00)}
 .low .lf::before{width:7px;height:7px}
 .row .on{outline:2px solid var(--ink);outline-offset:1px;position:relative;z-index:1}
@@ -79,7 +79,7 @@ const cover=b=>b.v[0]?`https://image.yes24.com/goods/${b.v[0]}/L`:b.c?`${LIVE}/c
 const hash=s=>[...s].reduce((n,c)=>(n*31+c.codePointAt())%99991,7);
 // 노션을 읽어 주는 서버 주소. 비어 있거나 답이 없으면 books.js에 저장된 기록을 보여줘요
 const LIVE='https://bookshelf.jamdark0530.workers.dev';
-const make=(t,p,r,f,d,c,u,a=[],g=[])=>({t,c,u,a,g,p:+p||0,r:+r,life:+f===1,d,read:d.length===6,y:'20'+d.slice(0,2),v:Y[t]||[0,0,205,'#8b8680']});
+const make=(t,p,r,f,d,c,u,a=[],g=[],k=0)=>({t,c,u,a,g,pick:k===1,p:+p||0,r:+r,life:+f===1,d,read:d.length===6,y:'20'+d.slice(0,2),v:Y[t]||[0,0,205,'#8b8680']});
 let B,by;
 const fill=l=>{B=l.sort((a,b)=>b.d.slice(0,6).localeCompare(a.d.slice(0,6)));by=new Map(B.map(b=>[b.t,b]))};
 fill(RAW.trim().split('\n').map(l=>make(...l.split('|').slice(0,5))));
@@ -91,7 +91,7 @@ const ht=b=>b.blank?R*.93:R*Math.min(1,Math.max(.74,b.v[2]/225)),w=b=>Math.max(b
 const fg=c=>{const n=parseInt(c.slice(1),16);return(n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>150?'#222':'#fff'};
 function spine(b){const e=document.createElement('button');e.style.width=w(b)+'px';e.style.height=ht(b)+'px';if(!b.blank){e.className=b.read?'bk':'bk half';e.style.setProperty('--c',b.v[3]);if(tab==='moonji'&&b.no&&cover(b)){
 // 문학과지성 시인선은 책등이 희어서, 표지에서 바탕색과 테두리 색이 보이는 세로 띠를 입혀요
-e.classList.add('mj');e.style.backgroundImage=`url("${cover(b)}")`}else if(b.v[1])e.style.backgroundImage=`url(${src(b.v[0])})`;else{const u=cover(b);if(u){e.classList.add('mk');e.style.backgroundImage=`linear-gradient(${b.v[3]}b3,${b.v[3]}b3),url("${u}")`}{const l=document.createElement('span');l.textContent=b.t;l.style.color=fg(b.v[3]);l.style.fontSize=Math.max(4.5,Math.min(10,w(b)*.62,ht(b)*.78/b.t.length))+'px';e.append(l)}}}if(b.life)e.classList.add('lf');e.dataset.i=flat.length;e.setAttribute('aria-label',(b.no?b.no+'번 ':'')+(b.t||'빈칸')+(b.life?', 인생책':''));flat.push(b);return e}
+e.classList.add('mj');e.style.backgroundImage=`url("${cover(b)}")`}else if(b.v[1])e.style.backgroundImage=`url(${src(b.v[0])})`;else{const u=cover(b);if(u){e.classList.add('mk');e.style.backgroundImage=`linear-gradient(${b.v[3]}b3,${b.v[3]}b3),url("${u}")`}{const l=document.createElement('span');l.textContent=b.t;l.style.color=fg(b.v[3]);l.style.fontSize=Math.max(4.5,Math.min(10,w(b)*.62,ht(b)*.78/b.t.length))+'px';e.append(l)}}}if(b.life||b.pick)e.classList.add('lf');e.dataset.i=flat.length;e.setAttribute('aria-label',(b.no?b.no+'번 ':'')+(b.t||'빈칸')+(b.life?', 인생책':'')+(b.pick?', 추천':''));flat.push(b);return e}
 function head(title,side){const s=document.createElement('section'),h=document.createElement('h2'),sp=document.createElement('span');h.textContent=title;sp.textContent=side;h.append(sp);s.append(h);$('shelf').append(s);return s}
 function group(title,side,list,rh=150){R=rh;const W=$('shelf').clientWidth,s=head(title,side);let row,x=1e9;
 for(const b of list){if(x+w(b)+1>W){row=document.createElement('div');row.className=R<90?'row low':'row';row.style.setProperty('--rh',R);s.append(row);x=0}
@@ -202,7 +202,7 @@ const im=new Image(),ok=await new Promise(z=>{im.onload=()=>z(im.naturalHeight>=
 Y[t]=[x.id,ok?Math.round(im.naturalWidth*400/im.naturalHeight):0,x.h,'#8b8680'];place(t,x.no)}catch{}};
 let last='',busy=false,next=null;const asked=new Set();
 const sync=async l=>{if(!l)return;if(busy){next=l;return}busy=true;try{const j=JSON.stringify(l);if(j===last)return;
-const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c,b.u,b.a,b.g)));for(const k in KEYS)PUB[k]=l.filter(b=>b.pub.replace(/\s/g,'').includes(KEYS[k])).map(b=>b.t);redraw()};
+const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c,b.u,b.a,b.g,b.k)));for(const k in KEYS)PUB[k]=l.filter(b=>b.pub.replace(/\s/g,'').includes(KEYS[k])).map(b=>b.t);redraw()};
 use();last=j;const fresh=l.filter(b=>b.n&&!at(b.t,b.n)&&!asked.has(b.t+b.n)||!Y[b.t]&&!RAW.includes('\n'+b.t+'|')).slice(0,20);fresh.forEach(b=>asked.add(b.t+b.n));if(fresh.length){await Promise.all(fresh.map(meet));use()}}catch{}finally{busy=false;if(next){const n=next;next=null;sync(n)}}};
 records(sync);
 }</script><script src="fresh.js"></script></body></html>
