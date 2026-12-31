@@ -52,8 +52,8 @@ export function toBook(page, names) {
     c: fileUrl(p['책표지']) ? 1 : 0,
     f: p['인생책']?.checkbox ? 1 : 0,
     now: state === '읽는중' ? 1 : 0,
-    // 읽는 중인 책은 노션 페이지 주소와, 표지가 예스24 것인지도 보냅니다
-    ...(state === '읽는중' && { u: page.url, y: /yes24\.com/.test(fileUrl(p['책표지'])) ? 1 : 0 }),
+    // 읽는 중인 책은 노션 페이지 주소와, 예스24 표지라면 그 주소도 보냅니다
+    ...(state === '읽는중' && { u: page.url, y: /^https:\/\/image\.yes24\.com\//.test(fileUrl(p['책표지'])) ? fileUrl(p['책표지']) : '' }),
     d: end ? day(end) : day(start || page.created_time) + 's',
     pub: (p['출판사']?.relation || []).map(x => names.get(x.id)).filter(Boolean).join('/'),
   };
