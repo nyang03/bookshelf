@@ -13,7 +13,7 @@ h1{flex:none;margin:0;padding:4px 4px 6px;font-size:16px}h1 span{font-weight:400
 #pile button{flex:none;position:relative;overflow:hidden;border:0;padding:0;border-radius:2px;cursor:pointer;color:#fff;font:600 11px/1 "Gothic A1",sans-serif;text-align:left;transition:translate .15s}
 #pile button::after{content:'';position:absolute;inset:0;border-radius:2px;box-shadow:inset 0 0 0 1px #0002}
 #pile img{position:absolute;left:0;top:100%;transform-origin:0 0;rotate:-90deg}
-#pile button span{display:block;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pile button span{display:block;text-shadow:0 0 3px #000c,0 0 5px #000a;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pile button[aria-expanded=true]{translate:8px}@media(hover:hover){#pile button:hover{translate:8px}}
 #pile button[hidden]{display:none}
 footer{flex:none;font-size:11px;color:var(--sub);padding:3px 4px}
@@ -37,13 +37,13 @@ let L=[],last='',open=null;
 const spine=b=>{const k=b.i.join();if(!known.has(k))known.set(k,(async()=>{for(const[id,h]of b.i){
   const m=new Image();if(await new Promise(z=>{m.onload=()=>z(m.naturalHeight>=m.naturalWidth*2);m.onerror=()=>z(false);m.src=`https://image.yes24.com/goods/${id}/SIDE/XL`}))return{id,h,m,r:m.naturalWidth/m.naturalHeight}}
   return{id:b.i[0]?.[0],h:b.i[0]?.[1]||210,r:.085}})());return known.get(k)};
-// 두께는 실제 비율의 80%로 조금 얇게 쌓아요
-const size=(b,W)=>{const w=Math.round(W*Math.min(1,Math.max(.8,b.h/235)));return[w,Math.max(11,Math.round(w*b.r*.8))]};
+// 책의 가로는 짧게, 두께는 실제보다 조금 도톰하게 쌓아요
+const size=(b,W)=>{const w=Math.round(W*Math.min(1,Math.max(.8,b.h/235)));return[w,Math.max(12,Math.round(w*b.r*1.15))]};
 // 틀 높이에 맞게 탑을 줄이고, 그래도 넘치면 먼저 담은 책부터 숨겨요
 const fit=()=>{if(!L.length)return;const H=P.clientHeight-6,sum=(l,W)=>l.reduce((n,b)=>n+size(b,W)[1]+1,0);
-  let W=Math.min(P.clientWidth-20,320);while(W>135&&sum(L,W)>H)W-=5;
+  let W=Math.min(P.clientWidth-20,320)*.8;while(W>120&&sum(L,W)>H)W-=5;
   let l=L;while(l.length>1&&sum(l,W)>H)l=l.slice(1);
-  for(const b of L){const[w,h]=size(b,W),e=b.e;e.hidden=!l.includes(b);e.style.cssText=`width:${w}px;height:${h}px;margin:1px ${b.o>0?0:-b.o*2}px 0 ${b.o>0?b.o*2:0}px;${b.m?'':'background:'+b.c}`;if(b.m)b.m.style.cssText=`width:${h}px;height:${w}px`}
+  for(const b of L){const[w,h]=size(b,W),e=b.e;e.hidden=!l.includes(b);e.style.cssText=`width:${w}px;height:${h}px;margin:1px ${b.o>0?0:-b.o*2}px 0 ${b.o>0?b.o*2:0}px;${b.m?'':b.id?`background:${b.c} url(https://image.yes24.com/goods/${b.id}/L) 50% 30%/260%`:'background:'+b.c}`;if(b.m)b.m.style.cssText=`width:${h}px;height:${w}px`}
   if(open)seat()};
 const seat=()=>{const r=open.e.getBoundingClientRect(),h=C.offsetHeight;C.style.top=Math.max(4,r.top-h-8>=4?r.top-h-8:Math.min(r.bottom+8,innerHeight-h-4))+'px'};
 const shut=()=>{if(!open)return;open.e.setAttribute('aria-expanded',false);open=null;C.hidden=true};

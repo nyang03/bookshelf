@@ -274,23 +274,27 @@ async function find(env, book) {
 const only = (t, s) => /[가-힣]/.test(t) ? norm(s).replace(/[a-z]/g, '') : norm(s);
 const pairs = s => new Set(Array.from({ length: Math.max(1, s.length - 1) }, (_, i) => s.slice(i, i + 2)));
 export function alike(a, b) {
-  const x = pairs(only(a, a)), y = pairs(only(a, b));
+  const p = only(a, a), q = /\d$/.test(p) ? only(a, b) : only(a, b).replace(/\d+$/, ''); // '제목 1'은 '제목'과 같은 책
+  if (p !== q && p.length > 3 && q.includes(p)) return 0.9; // '빅터 프랭클의 죽음의 수용소에서'처럼 앞뒤에 말이 붙은 제목
+  const x = pairs(p), y = pairs(q);
   return 2 * [...x].filter(k => y.has(k)).length / (x.size + y.size);
 }
 const wrote = (a, by) => !a || !by || a.split(/\s+/).map(norm).some(w => w.length > 1 && norm(by).includes(w.slice(0, 2)));
+// 번역 제목이 바뀐 책
+const RENAMED = { '불쌍한 찰리 이야기': '가난한 찰리의 연감' };
 export function pick({ t, a }, items) {
-  const l = items.filter(x => !/세트|시리즈$/.test(x.title) && wrote(a, x.author)).map(x => [Math.round(alike(t, x.title) * 20), x]).sort((x, y) => y[0] - x[0]);
-  // 책등 사진이 없는 판본도 있어서, 제목이 똑같이 비슷한 판본을 셋까지 보냅니다
-  return l.length && l[0][0] >= 9 ? { by: l[0][1].author.split(/ (?:저|등저|글|원저|편저|공저)(?:\/|\s|$)/)[0], t: l[0][1].title.replace(/\[.*?\]|\(.*?\)/g, '').trim(), i: l.filter(x => x[0] === l[0][0]).slice(0, 3).map(x => [x[1].itemId, x[1].length >= 120 && x[1].length <= 320 ? x[1].length : 210]) } : { i: [] };
+  const l = items.filter(x => !/세트|시리즈$|큰글자|청소년|노트/.test(x.title) && wrote(a, x.author)).map(x => [Math.round(alike(t, x.title) * 20), x]).sort((x, y) => y[0] - x[0]);
+  // 책등 사진이 없는 판본도 있어서, 제목이 거의 같은 판본을 여섯까지 보냅니다
+  return l.length && l[0][0] >= 9 ? { by: l[0][1].author.split(/ (?:저|등저|글|원저|편저|공저)(?:\/|\s|$)/)[0], t: l[0][1].title.replace(/\[.*?\]|\(.*?\)/g, '').trim(), i: l.filter(x => x[0] >= Math.min(18, l[0][0])).slice(0, 6).map(x => [x[1].itemId, x[1].length >= 120 && x[1].length <= 320 ? x[1].length : 210]) } : { i: [] };
 }
 let basket = { at: 0, out: null, wait: null };
-const FOUND = 'basket-1';
+const FOUND = 'basket-2';
 async function loadBasket(env) {
   const [rows, read] = await Promise.all([query(env, BASKET, ['title']), cache.rows || kept(env).then(l => l || books(env))]);
   const l = rows.sort((x, y) => x.created_time < y.created_time ? -1 : 1).map(x => {
     const [t, ...a] = text(Object.values(x.properties).find(v => v.title)).split('_');
-    return { t: t.trim(), a: a.join(' ').trim() };
-  }).filter(b => b.t && !read.some(x => norm(x.t) === norm(b.t) && wrote(b.a, x.a.join(' ')))); // 책장으로 옮긴 책은 뺍니다
+    return { t: RENAMED[t.trim()] || t.trim(), a: a.join(' ').trim() };
+  }).filter(b => b.t && !read.some(x => alike(b.t, x.t) >= 0.9 && wrote(b.a, x.a.join(' ')))); // 책장으로 옮긴 책은 뺍니다
   // 예스24에서 찾은 상품 번호는 하루만 기억합니다
   const have = (await env.SENTENCES.get(FOUND, 'json')) || {}, key = b => `${b.t}_${b.a}`;
   const todo = l.filter(b => !have[key(b)]).slice(0, 25);
