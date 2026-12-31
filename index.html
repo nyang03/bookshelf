@@ -31,14 +31,17 @@ button,input{font:inherit;color:inherit}
 .row .half{opacity:.4}
 .row .on{outline:2px solid var(--ink);outline-offset:1px;position:relative;z-index:1}
 .note{font-size:14px;color:var(--sub);margin:14px 0}
-/* 책 정보는 고른 책이 있는 줄 바로 아래에 펼쳐요 */
-#card{background:var(--panel);border-radius:10px;margin:0 0 10px}
-#card>div{max-width:1000px;margin:auto;padding:14px 16px 18px;display:flex;gap:14px;align-items:center}
+/* 책 정보는 고른 책 옆에 말풍선으로 떠요 */
+body{position:relative}
+#card{position:absolute;z-index:5;width:min(370px,calc(100vw - 16px));background:var(--panel);border-radius:10px;box-shadow:0 4px 18px #0003,0 0 0 1px light-dark(#ecd3dd,#4a333c)}
+#card::before{content:'';position:absolute;left:var(--ax);top:-6px;width:12px;height:12px;margin-left:-6px;background:inherit;transform:rotate(45deg);box-shadow:-1px -1px 0 light-dark(#ecd3dd,#4a333c)}
+#card.up::before{top:auto;bottom:-6px;box-shadow:1px 1px 0 light-dark(#ecd3dd,#4a333c)}
+#card>div{padding:12px 14px;display:flex;gap:12px;align-items:center}
 #sp{height:112px;border-radius:2px;flex:none;background:center/100% 100% no-repeat;box-shadow:0 0 0 .5px #0004}
 #cv{height:112px;max-width:100px;border-radius:2px;flex:none;box-shadow:0 0 0 .5px #0004;object-fit:contain}
-#tx a{color:var(--pink);font-size:14px;display:inline-block;padding:4px 0}
+#tx a{color:var(--pink);font-size:14px;display:inline-block;padding:4px 0;margin-right:12px}#tx a+a{color:var(--sub)}
 #tx{flex:1}#tx b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:18px;line-height:1.3}#tx span{display:block;font-size:14px;color:var(--sub)}
-#card button{width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:var(--bg);cursor:pointer;flex:none}
+#card button{width:44px;height:44px;margin:-4px;border:0;border-radius:50%;color:var(--pink);font-size:18px;background:none;cursor:pointer;flex:none}
 @media(max-height:700px){main{padding:8px 16px 0}h2{margin:12px 0 8px}#shelf .note{display:none}}
 [hidden]{display:none!important}
 </style></head><body><main>
@@ -49,16 +52,16 @@ button,input{font:inherit;color:inherit}
 <div id="shelf"></div>
 <p class="note">책 정보와 책등 이미지 제공: <a href="https://www.yes24.com" target="_blank" rel="noopener" style="color:inherit">예스24</a></p>
 </main>
-<aside id="card" aria-live="polite"><div><i id="sp"></i><img id="cv" alt="" hidden><div id="tx"></div><button id="pv" aria-label="이전 책">←</button><button id="nx" aria-label="다음 책">→</button></div></aside>
-<script src="books.js"></script>
+<aside id="card" aria-live="polite" hidden><div><i id="sp"></i><img id="cv" alt="" hidden><div id="tx"></div><button id="pv" aria-label="이전 책">←</button><button id="nx" aria-label="다음 책">→</button></div></aside>
+<script src="books.js"></script><script src="link.js"></script>
 <script>{
 const $=i=>document.getElementById(i),card=$('card'),main=document.querySelector('main');
-const home=()=>document.body.append(card);
-// 책 정보가 다른 줄로 옮겨 가도 누른 곳(책이나 화살표)은 화면에서 제자리에 두고, 정보가 화면 밖이면 보일 만큼만 내려요
-const seat=hold=>{const f=document.activeElement,k=card.contains(f),on=document.querySelector('.row .on'),at=hold?.getBoundingClientRect().top;
-if(on.parentNode.nextElementSibling!==card)on.parentNode.after(card);if(k)f.focus({preventScroll:true});if(!hold)return;
-scrollBy(0,hold.getBoundingClientRect().top-at);const o=on.getBoundingClientRect(),c=card.getBoundingClientRect();
-if(o.top<8)scrollBy(0,o.top-8);else if(c.bottom>innerHeight-8)scrollBy(0,Math.min(c.bottom-innerHeight+8,o.top-8))};
+const shut=()=>{card.hidden=true;cur=-1;document.querySelector('.row .on')?.classList.remove('on')};
+// 말풍선은 책 아래에, 자리가 없으면 위에 붙여요. 화살표로 넘길 때는 되도록 제자리에 둬서 계속 누를 수 있어요
+const seat=stay=>{const o=document.querySelector('.row .on').getBoundingClientRect(),W=card.offsetWidth,H=card.offsetHeight,mid=o.left+o.width/2,wide=document.documentElement.clientWidth;
+let x=parseFloat(card.style.left);if(!stay||mid<x+18||mid>x+W-18)x=Math.max(8,Math.min(mid-W/2,wide-W-8));
+const up=o.bottom+H+14>innerHeight&&o.top-H-14>0;card.classList.toggle('up',up);
+card.style.left=x+'px';card.style.top=scrollY+Math.max(4,up?o.top-H-10:Math.min(o.bottom+12,innerHeight-H-4))+'px';card.style.setProperty('--ax',Math.max(16,Math.min(mid-x,W-16))+'px')};
 // 책등 이미지는 저장하지 않고 예스24에서 직접 불러와요
 const src=i=>`https://image.yes24.com/goods/${i}/SIDE/L`;
 // 표지: 예스24에 있으면 예스24, 없으면 노션 책표지
@@ -66,10 +69,10 @@ const cover=b=>b.v[0]?`https://image.yes24.com/goods/${b.v[0]}/L`:b.c?`${LIVE}/c
 const hash=s=>[...s].reduce((n,c)=>(n*31+c.codePointAt())%99991,7);
 // 노션을 읽어 주는 서버 주소. 비어 있거나 답이 없으면 books.js에 저장된 기록을 보여줘요
 const LIVE='https://bookshelf.jamdark0530.workers.dev';
-const make=(t,p,r,f,d,c)=>({t,c,p:+p||0,r:+r,life:+f===1,d,read:d.length===6,y:'20'+d.slice(0,2),v:Y[t]||[0,0,205,'#8b8680']});
+const make=(t,p,r,f,d,c,u)=>({t,c,u,p:+p||0,r:+r,life:+f===1,d,read:d.length===6,y:'20'+d.slice(0,2),v:Y[t]||[0,0,205,'#8b8680']});
 let B,by;
 const fill=l=>{B=l.sort((a,b)=>b.d.slice(0,6).localeCompare(a.d.slice(0,6)));by=new Map(B.map(b=>[b.t,b]))};
-fill(RAW.trim().split('\n').map(l=>make(...l.split('|'))));
+fill(RAW.trim().split('\n').map(l=>make(...l.split('|').slice(0,5))));
 const slots=(n,m={},u={},yy={})=>Array.from({length:n},(_,i)=>by.has(m[i+1])?{...by.get(m[i+1]),no:i+1,...(yy[i+1]&&{v:yy[i+1]})}:{no:i+1,t:u[i+1]||'',blank:1,w:18+hash('w'+i*7)%14});
 const T=[['mine','내가 읽은 책'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스'],['munhak','문학동네'],['moonji','문학과지성']];
 let tab='mine',life=false,q='',flat=[],cur=-1;
@@ -87,16 +90,16 @@ const put=m=>Object.values(m).filter(t=>by.has(t))
 // 노션 페이지 스크롤이 책꽂이에 걸리지 않게, 언제나 한 화면에 맞춰요.
 // 책 크기를 조금씩 줄여 보고, 그래도 넘치면 책장을 여러 장으로 나눠 ← →로 넘겨요
 let MR=150,page=0,pages=1;
-const info=()=>innerWidth<500?215:160,rows=()=>[...document.querySelectorAll('.row')]; // 책 정보 칸이 쓸 높이
+const rows=()=>[...document.querySelectorAll('.row')];
 const show=n=>{page=n;$('pt').textContent=`${n+1} / ${pages}`;rows().forEach(r=>{r.hidden=r.pg!==n});$('shelf').querySelectorAll('section').forEach(s=>{s.hidden=!s.querySelector('.row:not([hidden])')})};
 const split=()=>{const S=[...$('shelf').querySelectorAll('section')],m=S.map(s=>[s.querySelector('h2').offsetHeight+34,[...s.querySelectorAll('.row')].map(r=>r.offsetHeight+10)]);
-$('pg').hidden=false;S.forEach(s=>{s.hidden=true});const room=innerHeight-main.offsetHeight-info();let n=0,x=0;
+$('pg').hidden=false;S.forEach(s=>{s.hidden=true});const room=innerHeight-main.offsetHeight;let n=0,x=0;
 S.forEach((s,i)=>{let head=m[i][0];s.querySelectorAll('.row').forEach((r,k)=>{const h=m[i][1][k];if(x&&x+head+h>room){n++;x=0;head=m[i][0]}r.pg=n;x+=head+h;head=0})});pages=n+1;$('pg').hidden=pages<2;show(0)};
 function draw(){pages=1;let ok;for(MR of[150,140,130,120,110])if((ok=paint())||tab!=='mine')break;
-if(!ok&&flat.length){if(tab==='mine'){MR=150;paint()}split()}pick(flat.findIndex(b=>!b.blank))}
-const turn=d=>{if(pages<2)return;show((page+d+pages)%pages);const r=rows().find(r=>!r.hidden),b=[...document.querySelectorAll('.row:not([hidden]) button')].find(b=>!flat[b.dataset.i].blank)||r.firstChild;pick(+b.dataset.i)};
+if(!ok&&flat.length){if(tab==='mine'){MR=150;paint()}split()}}
+const turn=d=>{if(pages<2)return;shut();show((page+d+pages)%pages)};
 $('pp').onclick=()=>turn(-1);$('pn').onclick=()=>turn(1);
-function paint(){home();$('pg').hidden=true;flat=[];cur=-1;$('shelf').replaceChildren();$('tools').hidden=tab!=='mine';
+function paint(){shut();$('pg').hidden=true;flat=[];$('shelf').replaceChildren();$('tools').hidden=tab!=='mine';
 $('tabs').querySelectorAll('button').forEach(b=>{const on=b.dataset.t===tab;b.setAttribute('aria-selected',on);if(on)$('tabs').scrollLeft=b.offsetLeft-$('tabs').offsetLeft-40});
 if(tab==='mine'){const l=B.filter(b=>(!life||b.life)&&b.t.toLowerCase().includes(q.toLowerCase()));sum(l.filter(b=>b.read).length,'권 읽었어요');
 for(const y of[...new Set(l.map(b=>b.y))]){const g=l.filter(b=>b.y===y);group(y+'년',g.filter(b=>b.read).length+'권',g,MR)}
@@ -109,25 +112,27 @@ if(tab==='wisdom'){const n=put(WP),l=pub('wisdom').filter(b=>!n.includes(b.t));s
 const poem=(k,name,n,m,u,who)=>{const read=put(m),l=pub(k).filter(b=>!read.includes(b.t));sum(read.length,`권을 ${name}에 꽂았어요`);group(name,`1~${n}번`,slots(n,m,u),104);if(l.length)group(`그 밖에 읽은 ${who} 책`,l.length+'권',l);note('안 읽은 시집 제목은 확인한 번호에만 넣었어요.')};
 if(tab==='munhak')poem('munhak','문학동네시인선',SIZE.md,MD,MDU,'문학동네');
 if(tab==='moonji')poem('moonji','문학과지성 시인선',SIZE.mj,MJ,MJU,'문학과지성사');
-return main.offsetHeight+info()<=innerHeight}
-function pick(i,hold){$('card').hidden=i<0||!flat[i];if($('card').hidden)return;document.querySelector('.row .on')?.classList.remove('on');cur=i;const b=flat[i],at=document.querySelector(`[data-i="${i}"]`);at.classList.add('on');if(pages>1&&at.parentNode.pg!==page)show(at.parentNode.pg);
+return main.offsetHeight<=innerHeight}
+function pick(i,stay){if(!flat[i])return shut();card.hidden=false;document.querySelector('.row .on')?.classList.remove('on');cur=i;const b=flat[i],at=document.querySelector(`[data-i="${i}"]`);at.classList.add('on');if(pages>1&&at.parentNode.pg!==page)show(at.parentNode.pg);
 const z=$('sp').style;z.width=Math.max(8,112/400*(b.blank?b.w:b.v[1]||30))+'px';z.backgroundColor=b.blank?'var(--blank)':b.v[3];z.backgroundImage=!b.blank&&b.v[1]?`url(${src(b.v[0])})`:'none';// 표지를 보여주고, 표지가 없거나 불러오지 못하면 책등을 보여줘요
 const cv=$('cv'),has=!b.blank&&cover(b);cv.hidden=true;$('sp').hidden=false;cv.onload=()=>{cv.hidden=false;$('sp').hidden=true};cv.removeAttribute('src');if(has){cv.alt=b.t+' 표지';cv.src=has}
 const a=document.createElement('b'),s=document.createElement('span'),d=document.createElement('span');a.textContent=(b.no?b.no+'. ':'')+(b.t||'아직 제목이 없는 칸');
 const f=x=>`20${x.slice(0,2)}.${x.slice(2,4)}.${x.slice(4,6)}`;
 if(b.blank)s.textContent='아직 안 읽은 책';else{s.textContent=[b.r?'★'.repeat(b.r)+'☆'.repeat(5-b.r):'별점 없음',b.life?'인생책':''].filter(Boolean).join(' · ');d.textContent=[b.read?f(b.d)+' 다 읽음':f(b.d)+' 시작',b.p?b.p+'쪽':''].filter(Boolean).join(' · ')}
-$('tx').replaceChildren(a,s,d);if(!b.blank&&b.v[0]){const k=document.createElement('a');k.href='https://www.yes24.com/product/goods/'+b.v[0];k.target='_blank';k.rel='noopener';k.textContent='예스24에서 보기';$('tx').append(k)}seat(hold)}
+$('tx').replaceChildren(a,s,d);if(b.u)$('tx').append(toBook(Object.assign(document.createElement('a'),{textContent:'내 책 페이지'}),b.u));if(!b.blank&&b.v[0]){const k=document.createElement('a');k.href='https://www.yes24.com/product/goods/'+b.v[0];k.target='_blank';k.rel='noopener';k.textContent='예스24';$('tx').append(k)}seat(stay)}
 for(const[k,n]of T){const b=document.createElement('button');b.role='tab';b.dataset.t=k;b.id='tab-'+k;b.textContent=n;b.onclick=()=>{location.hash=k};$('tabs').append(b)}
 const route=()=>{const h=location.hash.slice(1);tab=T.some(t=>t[0]===h)?h:'mine';draw()};
 addEventListener('hashchange',route);
-$('shelf').onclick=e=>{const b=e.target.closest('[data-i]');if(b)pick(+b.dataset.i,b)};
-const go=s=>pick((cur+s+flat.length)%flat.length,card);$('pv').onclick=()=>go(-1);$('nx').onclick=()=>go(1);
+$('shelf').onclick=e=>{const b=e.target.closest('[data-i]');if(b)+b.dataset.i===cur?shut():pick(+b.dataset.i)};
+// 빈 곳을 누르거나 Esc를 누르면 닫아요
+addEventListener('click',e=>{if(!card.hidden&&!e.target.closest('#card,[data-i]'))shut()});addEventListener('keydown',e=>{if(e.key==='Escape'&&!card.hidden){const b=document.querySelector('.row .on');shut();b?.focus()}});
+const go=s=>pick((cur+s+flat.length)%flat.length,true);$('pv').onclick=()=>go(-1);$('nx').onclick=()=>go(1);
 $('q').oninput=e=>{q=e.target.value.trim();draw()};$('life').onclick=()=>{life=!life;$('life').setAttribute('aria-pressed',life);draw()};
 let W0=0;const ro=new ResizeObserver(()=>{const n=$('shelf').clientWidth;if(n!==W0){W0=n;const c=cur,y=scrollY;draw();if(c>=0)pick(c);scrollTo(0,y)}});route();ro.observe($('shelf'));
 let H0=innerHeight;addEventListener('resize',()=>{if(innerHeight!==H0){H0=innerHeight;const c=cur,y=scrollY;draw();if(c>=0)pick(c);scrollTo(0,y)}});
 // 노션의 지금 기록으로 바꿔요. 달라진 게 없으면 화면을 다시 그리지 않아요
 const KEYS={minumsa:'민음사',changbi:'창비',wisdom:'위즈덤하우스',munhak:'문학동네',moonji:'문학과지성'};
-const redraw=()=>{const t=flat[cur]?.t,n=flat[cur]?.no,y=scrollY;draw();const i=flat.findIndex(b=>t?b.t===t:n&&b.no===n);if(i>=0)pick(i);scrollTo(0,y)};
+const redraw=()=>{const t=flat[cur]?.t,n=flat[cur]?.no,y=scrollY;draw();const i=!t&&!n?-1:flat.findIndex(b=>t?b.t===t:n&&b.no===n);if(i>=0)pick(i);scrollTo(0,y)};
 // 시리즈 번호를 알면 그 칸에 꽂아요. 이미 다른 책이 있는 칸은 건드리지 않아요
 const SLOT={MIN:[MIN,MINU,'min'],CB:[CB,CBU,'cb'],MD:[MD,MDU,'md'],MJ:[MJ,MJU,'mj'],WP:[WP,WPU,'wp']},plain=s=>s.toLowerCase().replace(/\s\d+$/,'').replace(/[^\p{L}\p{N}]/gu,'');
 // 노션 번호 칸에 적은 값(force)은 자동으로 찾은 번호보다 먼저예요
@@ -145,7 +150,7 @@ const im=new Image(),ok=await new Promise(z=>{im.onload=()=>z(im.naturalHeight>=
 Y[t]=[x.id,ok?Math.round(im.naturalWidth*400/im.naturalHeight):0,x.h,'#8b8680'];place(t,x.no)}catch{}};
 let last='',busy=false;const asked=new Set();
 const sync=async()=>{if(!LIVE||busy||document.hidden)return;busy=true;try{const res=await fetch(LIVE+'/books');if(!res.ok)return;const l=await res.json(),j=JSON.stringify(l);if(!l.length||j===last)return;
-const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c)));for(const k in KEYS)PUB[k]=l.filter(b=>b.pub.replace(/\s/g,'').includes(KEYS[k])).map(b=>b.t);redraw()};
+const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c,b.u)));for(const k in KEYS)PUB[k]=l.filter(b=>b.pub.replace(/\s/g,'').includes(KEYS[k])).map(b=>b.t);redraw()};
 use();last=j;const fresh=l.filter(b=>b.n&&!at(b.t,b.n)&&!asked.has(b.t+b.n)||!Y[b.t]&&!RAW.includes('\n'+b.t+'|')).slice(0,20);fresh.forEach(b=>asked.add(b.t+b.n));if(fresh.length){await Promise.all(fresh.map(meet));use()}}catch{}finally{busy=false}};
 sync();setInterval(sync,60000);document.addEventListener('visibilitychange',sync);
 }</script><script src="fresh.js"></script></body></html>
