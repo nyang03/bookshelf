@@ -1,6 +1,7 @@
 // 노션 비밀 키를 공개하지 않고 책꽂이에 독서 기록을 보내 주는 서버
 //   GET /books        노션 도서DB의 책 목록
 //   GET /find?t=제목  목록에 있는 책의 예스24 정보 (상품 번호, 책 높이, 시리즈)
+//   GET /cover?t=제목 노션 책표지 이미지로 이동 (예스24에 없는 책)
 const BOOKS = 'a2d0d87c-1961-4a64-b293-290661097502';
 const PUBLISHERS = '4382500c-25a5-81cc-a269-000bb3d1af31';
 const ORIGIN = 'https://nyang03.github.io';
@@ -9,6 +10,7 @@ const FRESH = 20e3; // 노션을 다시 읽기까지 기다리는 시간
 
 let cache = { at: 0, rows: null, wait: null };
 const found = new Map();
+let covers = new Map();
 
 async function query(env, id, props) {
   if (!env.NOTION_TOKEN) throw new Error('NOTION_TOKEN 없음');
@@ -31,6 +33,7 @@ async function query(env, id, props) {
 }
 
 const text = p => (p?.title || []).map(t => t.plain_text).join('').trim();
+const fileUrl = p => { const f = p?.files?.[0]; return f?.file?.url || f?.external?.url || ''; };
 const day = s => (s || '').slice(2, 10).replaceAll('-', '');
 
 export function toBook(page, names) {
@@ -41,6 +44,7 @@ export function toBook(page, names) {
     t: text(p['도서명']),
     p: p['페이지']?.number || 0,
     r: (p['평점']?.select?.name.match(/⭐/g) || []).length,
+    c: fileUrl(p['책표지']) ? 1 : 0,
     f: p['인생책']?.checkbox ? 1 : 0,
     d: end ? day(end) : day(start || page.created_time) + 's',
     pub: (p['출판사']?.relation || []).map(x => names.get(x.id)).filter(Boolean).join('/'),
@@ -50,9 +54,10 @@ export function toBook(page, names) {
 async function load(env) {
   const [pubs, books] = await Promise.all([
     query(env, PUBLISHERS, ['이름']),
-    query(env, BOOKS, ['도서명', '페이지', '평점', '인생책', '독서기간', '시작일자', '책크리스트', '출판사']),
+    query(env, BOOKS, ['도서명', '페이지', '평점', '인생책', '독서기간', '시작일자', '책크리스트', '출판사', '책표지']),
   ]);
   const names = new Map(pubs.map(p => [p.id, text(p.properties['이름'])]));
+  covers = new Map(books.map(b => [text(b.properties['도서명']), fileUrl(b.properties['책표지'])]));
   return books.map(b => toBook(b, names)).filter(b => b.t);
 }
 
@@ -100,6 +105,12 @@ export default {
         // 노션에 적힌 책만 찾아 줍니다
         const book = (await books(env)).find(b => b.t === url.searchParams.get('t'));
         return book ? send(await find(env, book), 200, 86400) : send({ error: '목록에 없는 책이에요' }, 404);
+      }
+      if (url.pathname === '/cover') {
+        await books(env);
+        const to = covers.get(url.searchParams.get('t'));
+        // 노션 파일 주소는 한 시간쯤 뒤 만료되므로 짧게만 기억합니다
+        return /^https:/.test(to || '') ? new Response(null, { status: 302, headers: { Location: to, 'Cache-Control': 'public, max-age=600' } }) : send({ error: '표지가 없어요' }, 404);
       }
       return send({ error: '없는 주소예요' }, 404);
     } catch (e) {
