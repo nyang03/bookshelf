@@ -21,7 +21,7 @@
 
 - `index.html`: 화면과 동작. 프레임워크 없이 HTML, CSS, JavaScript로 작성
 - `books.js`: 독서 기록과 전집 번호
-- `worker/index.js`: 비밀 키를 숨긴 채 노션 기록을 읽어 보내는 서버(Cloudflare Workers). 새 책은 예스24에서 찾음
+- `worker/index.js`: 비밀 키를 숨긴 채 노션 기록을 읽어 보내는 서버(Cloudflare Workers). 새 책은 예스24에서 찾고, 노션의 빈 책표지를 채움
 - `tools/sync.py`: 노션에서 읽은 기록을 `books.js`에 반영하고, 새 책의 책등과 크기를 예스24에서 찾음
 
 책등 폭과 높이는 예스24 이미지 비율과 책 크기를 따릅니다. 책등 이미지가 없으면 표지에서 뽑은 색으로 그리고, 책을 찾지 못하면 회색으로 그립니다.

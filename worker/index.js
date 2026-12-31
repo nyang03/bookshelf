@@ -11,6 +11,8 @@ const FRESH = 20e3; // 노션을 다시 읽기까지 기다리는 시간
 let cache = { at: 0, rows: null, wait: null };
 const found = new Map();
 let covers = new Map();
+let empty = [], filling = false, fillAfter = 0, fillStatus = 0;
+const tried = new Set();
 
 async function query(env, id, props) {
   if (!env.NOTION_TOKEN) throw new Error('NOTION_TOKEN 없음');
@@ -44,6 +46,7 @@ export function toBook(page, names) {
     t: text(p['도서명']),
     p: p['페이지']?.number || 0,
     r: (p['평점']?.select?.name.match(/⭐/g) || []).length,
+    n: p['번호']?.number || 0,
     c: fileUrl(p['책표지']) ? 1 : 0,
     f: p['인생책']?.checkbox ? 1 : 0,
     d: end ? day(end) : day(start || page.created_time) + 's',
@@ -54,11 +57,41 @@ export function toBook(page, names) {
 async function load(env) {
   const [pubs, books] = await Promise.all([
     query(env, PUBLISHERS, ['이름']),
-    query(env, BOOKS, ['도서명', '페이지', '평점', '인생책', '독서기간', '시작일자', '책크리스트', '출판사', '책표지']),
+    query(env, BOOKS, ['도서명', '페이지', '평점', '인생책', '독서기간', '시작일자', '책크리스트', '출판사', '책표지', '번호']),
   ]);
   const names = new Map(pubs.map(p => [p.id, text(p.properties['이름'])]));
   covers = new Map(books.map(b => [text(b.properties['도서명']), fileUrl(b.properties['책표지'])]));
+  // 표지가 빈 책. 적는 중인 책을 건드리지 않게 3분 넘게 안 고친 것만 고릅니다
+  empty = books.filter(b => !b.properties['책표지']?.files?.length && Date.now() - Date.parse(b.last_edited_time) > 180e3)
+    .map(b => ({ id: b.id, book: toBook(b, names) })).filter(x => x.book.t);
   return books.map(b => toBook(b, names)).filter(b => b.t);
+}
+
+// 노션의 빈 책표지에 예스24 표지 주소를 넣습니다. 이미 있는 표지는 바꾸지 않습니다
+async function fillCovers(env) {
+  if (filling || Date.now() < fillAfter) return;
+  filling = true;
+  try {
+    for (const { id, book } of empty.filter(x => !tried.has(`${x.id}|${x.book.t}`)).slice(0, 3)) {
+      const x = await find(env, book);
+      if (x.id) {
+        const r = await fetch(`https://api.notion.com/v1/pages/${id}`, {
+          method: 'PATCH',
+          headers: { Authorization: `Bearer ${env.NOTION_TOKEN.trim()}`, 'Notion-Version': '2026-12-01', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ properties: { '책표지': { files: [{ type: 'external', name: '표지.jpg', external: { url: `https://image.yes24.com/goods/${x.id}/XL` } }] } } }),
+        });
+        fillStatus = r.status;
+        // 수정 권한이 없으면 한 시간 뒤에 다시 해 봅니다
+        if (!r.ok) { fillAfter = Date.now() + 3600e3; return; }
+      }
+      tried.add(`${id}|${book.t}`);
+    }
+  } catch (e) {
+    console.error(e.message);
+    fillAfter = Date.now() + 600e3;
+  } finally {
+    filling = false;
+  }
 }
 
 function books(env) {
@@ -110,7 +143,7 @@ async function find(env, book) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const send = (body, status = 200, age = 0) => new Response(JSON.stringify(body), {
       status,
@@ -121,9 +154,13 @@ export default {
       // 비밀 값이 들어 있는지만 알려 줍니다 (이름이 비슷한 것도 세어 오타를 찾기 쉽게)
       if (url.pathname === '/health') {
         const like = re => Object.keys(env).filter(k => re.test(k)).length;
-        return send({ NOTION_TOKEN: !!env.NOTION_TOKEN, YES24_KEY: !!env.YES24_KEY, notionLike: like(/notion/i), yesLike: like(/yes/i), total: Object.keys(env).length });
+        return send({ NOTION_TOKEN: !!env.NOTION_TOKEN, YES24_KEY: !!env.YES24_KEY, notionLike: like(/notion/i), yesLike: like(/yes/i), total: Object.keys(env).length, coverWrite: fillStatus });
       }
-      if (url.pathname === '/books') return send(await books(env));
+      if (url.pathname === '/books') {
+        const rows = await books(env);
+        if (empty.length) ctx.waitUntil(fillCovers(env));
+        return send(rows);
+      }
       if (url.pathname === '/find') {
         // 노션에 적힌 책만 찾아 줍니다
         const book = (await books(env)).find(b => b.t === url.searchParams.get('t'));

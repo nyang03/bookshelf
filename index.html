@@ -107,16 +107,20 @@ const KEYS={minumsa:'민음사',changbi:'창비',wisdom:'위즈덤하우스',mun
 const redraw=()=>{const t=flat[cur]?.t,n=flat[cur]?.no;draw();const i=flat.findIndex(b=>t?b.t===t:n&&b.no===n);if(i>=0)pick(i)};
 // 시리즈 번호를 알면 그 칸에 꽂아요. 이미 다른 책이 있는 칸은 건드리지 않아요
 const SLOT={MIN:[MIN,MINU,'min'],CB:[CB,CBU,'cb'],MD:[MD,MDU,'md'],MJ:[MJ,MJU,'mj']},plain=s=>s.toLowerCase().replace(/\s\d+$/,'').replace(/[^\p{L}\p{N}]/gu,'');
+// 노션 번호 칸에 적은 값(force)은 자동으로 찾은 번호보다 먼저예요
+const force=(t,n,slot)=>{const[m,,z]=SLOT[slot];if(m[n]&&m[n]!==t||n>999)return;for(const k in m)if(m[k]===t)delete m[k];m[n]=t;SIZE[z]=Math.max(SIZE[z],n)},
+at=(t,n)=>Object.values(SLOT).some(([m])=>m[n]===t),PSLOT={minumsa:'MIN',changbi:'CB',munhak:'MD',moonji:'MJ'};
 const place=(t,no)=>{const k=no?.slot||'MIN',[m,u,z]=SLOT[k];if(Object.values(m).includes(t))return;
 const ns=no?.n?[no.n]:plain(t).length>2||no?Object.keys(u).filter(n=>plain(u[n])===plain(t)):[];
 for(const n of ns)if(!m[n]&&n<=SIZE[z]+50){m[n]=t;SIZE[z]=Math.max(SIZE[z],n)}};
 // 처음 보는 책은 예스24에서 책등을 찾아요
-const meet=async t=>{try{const x=await(await fetch(`${LIVE}/find?t=${encodeURIComponent(t)}`)).json();if(!x.id){if(x.id===0)Y[t]=[0,0,205,'#8b8680'];return}
+const meet=async({t,n,pub})=>{try{const x=await(await fetch(`${LIVE}/find?t=${encodeURIComponent(t)}`)).json();
+if(n){const k=x.no?.slot||(x.id===0&&PSLOT[Object.keys(KEYS).find(k=>pub.includes(KEYS[k]))]);if(k)force(t,n,k)}if(Y[t])return;if(!x.id){if(x.id===0)Y[t]=[0,0,205,'#8b8680'];return}
 const im=new Image(),ok=await new Promise(z=>{im.onload=()=>z(im.naturalHeight>=im.naturalWidth*2);im.onerror=()=>z(false);im.src=src(x.id)});
 Y[t]=[x.id,ok?Math.round(im.naturalWidth*400/im.naturalHeight):0,x.h,'#8b8680'];place(t,x.no);if(x.s.includes('위픽')&&!WP.includes(t))WP.push(t)}catch{}};
-let last='',busy=false;
+let last='',busy=false;const asked=new Set();
 const sync=async()=>{if(!LIVE||busy||document.hidden)return;busy=true;try{const res=await fetch(LIVE+'/books');if(!res.ok)return;const l=await res.json(),j=JSON.stringify(l);if(!l.length||j===last)return;
 const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c)));for(const k in KEYS)PUB[k]=l.filter(b=>b.pub.replace(/\s/g,'').includes(KEYS[k])).map(b=>b.t);redraw()};
-use();last=j;const fresh=l.filter(b=>!Y[b.t]&&!RAW.includes('\n'+b.t+'|')).slice(0,20);if(fresh.length){await Promise.all(fresh.map(b=>meet(b.t)));use()}}catch{}finally{busy=false}};
+use();last=j;const fresh=l.filter(b=>b.n&&!at(b.t,b.n)&&!asked.has(b.t+b.n)||!Y[b.t]&&!RAW.includes('\n'+b.t+'|')).slice(0,20);fresh.forEach(b=>asked.add(b.t+b.n));if(fresh.length){await Promise.all(fresh.map(meet));use()}}catch{}finally{busy=false}};
 sync();setInterval(sync,60000);document.addEventListener('visibilitychange',sync);
 }</script></body></html>
