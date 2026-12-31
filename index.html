@@ -90,7 +90,7 @@ if(tab==='minumsa'){const n=put(MIN).length;sum(n,'권을 세계문학전집에 
 const l=pub('minumsa').filter(b=>!Object.values(MIN).includes(b.t));group('그 밖에 읽은 민음사 책',l.length+'권',l);
 note(`다른 출판사 책으로 읽었어도 칸을 채워요. 전체 권수(${SIZE.min})는 임시이고, 안 읽은 책 제목은 확인한 번호에만 넣었어요.`)}
 if(tab==='changbi'){const n=put(CB),l=pub('changbi').filter(b=>!n.includes(b.t));sum(n.length,'권을 창비시선에 꽂았어요');group('창비시선',`1~${SIZE.cb}번`,slots(SIZE.cb,CB,CBU),104);group('그 밖에 읽은 창비 책',l.length+'권',l);note('안 읽은 시집 제목은 확인한 번호에만 넣었어요.')}
-if(tab==='wisdom'){const w=WP.map(t=>by.get(t)).filter(Boolean),l=pub('wisdom').filter(b=>!WP.includes(b.t));sum(w.filter(b=>b.read).length,'권을 위픽에서 읽었어요');group('위픽','빈칸 수는 임시',[...w,...slots(Math.max(0,SIZE.wp-w.length)).map(b=>({...b,no:0}))],104);group('그 밖에 읽은 위즈덤하우스 책',l.length+'권',l);note('위픽은 번호를 찾지 못해 읽은 책을 앞에 모아 꽂았어요. 흐린 책은 지금 읽는 책이에요.')}
+if(tab==='wisdom'){const n=put(WP),l=pub('wisdom').filter(b=>!n.includes(b.t));sum(n.filter(t=>by.get(t).read).length,'권을 위픽에서 읽었어요');group('위픽',`1~${SIZE.wp}번`,slots(SIZE.wp,WP,WPU),104);group('그 밖에 읽은 위즈덤하우스 책',l.length+'권',l);note('흐린 책은 지금 읽는 책이에요. 빈칸을 누르면 그 번호의 책 제목이 나와요.')}
 const poem=(k,name,n,m,u,who)=>{const read=put(m),l=pub(k).filter(b=>!read.includes(b.t));sum(read.length,`권을 ${name}에 꽂았어요`);group(name,`1~${n}번`,slots(n,m,u),104);if(l.length)group(`그 밖에 읽은 ${who} 책`,l.length+'권',l);note('안 읽은 시집 제목은 확인한 번호에만 넣었어요.')};
 if(tab==='munhak')poem('munhak','문학동네시인선',SIZE.md,MD,MDU,'문학동네');
 if(tab==='moonji')poem('moonji','문학과지성 시인선',SIZE.mj,MJ,MJU,'문학과지성사');
@@ -114,18 +114,20 @@ let H0=innerHeight;addEventListener('resize',()=>{if(innerHeight!==H0){H0=innerH
 const KEYS={minumsa:'민음사',changbi:'창비',wisdom:'위즈덤하우스',munhak:'문학동네',moonji:'문학과지성'};
 const redraw=()=>{const t=flat[cur]?.t,n=flat[cur]?.no;draw();const i=flat.findIndex(b=>t?b.t===t:n&&b.no===n);if(i>=0)pick(i)};
 // 시리즈 번호를 알면 그 칸에 꽂아요. 이미 다른 책이 있는 칸은 건드리지 않아요
-const SLOT={MIN:[MIN,MINU,'min'],CB:[CB,CBU,'cb'],MD:[MD,MDU,'md'],MJ:[MJ,MJU,'mj']},plain=s=>s.toLowerCase().replace(/\s\d+$/,'').replace(/[^\p{L}\p{N}]/gu,'');
+const SLOT={MIN:[MIN,MINU,'min'],CB:[CB,CBU,'cb'],MD:[MD,MDU,'md'],MJ:[MJ,MJU,'mj'],WP:[WP,WPU,'wp']},plain=s=>s.toLowerCase().replace(/\s\d+$/,'').replace(/[^\p{L}\p{N}]/gu,'');
 // 노션 번호 칸에 적은 값(force)은 자동으로 찾은 번호보다 먼저예요
 const force=(t,n,slot)=>{const[m,,z]=SLOT[slot];if(m[n]&&m[n]!==t||n>999)return;for(const k in m)if(m[k]===t)delete m[k];m[n]=t;SIZE[z]=Math.max(SIZE[z],n)},
-at=(t,n)=>Object.values(SLOT).some(([m])=>m[n]===t),PSLOT={minumsa:'MIN',changbi:'CB',munhak:'MD',moonji:'MJ'};
+at=(t,n)=>Object.values(SLOT).some(([m])=>m[n]===t),PSLOT={minumsa:'MIN',changbi:'CB',munhak:'MD',moonji:'MJ',wisdom:'WP'};
 const place=(t,no)=>{const k=no?.slot||'MIN',[m,u,z]=SLOT[k];if(Object.values(m).includes(t))return;
 const ns=no?.n?[no.n]:plain(t).length>2||no?Object.keys(u).filter(n=>plain(u[n])===plain(t)):[];
 for(const n of ns)if(!m[n]&&n<=SIZE[z]+50){m[n]=t;SIZE[z]=Math.max(SIZE[z],n)}};
 // 처음 보는 책은 예스24에서 책등을 찾아요
 const meet=async({t,n,pub})=>{try{const x=await(await fetch(`${LIVE}/find?t=${encodeURIComponent(t)}`)).json();
+// 위픽은 소개에 번호가 없어서 제목으로 칸을 찾아요
+if(x.s?.split('/').includes('위픽'))x.no={slot:'WP',n:0};
 if(n){const k=x.no?.slot||(x.id===0&&PSLOT[Object.keys(KEYS).find(k=>pub.includes(KEYS[k]))]);if(k)force(t,n,k)}if(Y[t])return;if(!x.id){if(x.id===0)Y[t]=[0,0,205,'#8b8680'];return}
 const im=new Image(),ok=await new Promise(z=>{im.onload=()=>z(im.naturalHeight>=im.naturalWidth*2);im.onerror=()=>z(false);im.src=src(x.id)});
-Y[t]=[x.id,ok?Math.round(im.naturalWidth*400/im.naturalHeight):0,x.h,'#8b8680'];place(t,x.no);if(x.s.includes('위픽')&&!WP.includes(t))WP.push(t)}catch{}};
+Y[t]=[x.id,ok?Math.round(im.naturalWidth*400/im.naturalHeight):0,x.h,'#8b8680'];place(t,x.no)}catch{}};
 let last='',busy=false;const asked=new Set();
 const sync=async()=>{if(!LIVE||busy||document.hidden)return;busy=true;try{const res=await fetch(LIVE+'/books');if(!res.ok)return;const l=await res.json(),j=JSON.stringify(l);if(!l.length||j===last)return;
 const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c)));for(const k in KEYS)PUB[k]=l.filter(b=>b.pub.replace(/\s/g,'').includes(KEYS[k])).map(b=>b.t);redraw()};

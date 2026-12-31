@@ -132,18 +132,16 @@ def main(path):
                     assert n == 1, key
             names = '/'.join(s['seriesName'] for s in (item or {}).get('series') or [])
             for s, (slot, size) in SERIES.items():
-                if s not in names:
+                if s not in (names.split('/') if slot == 'WP' else names):  # '위픽 클래식'은 다른 시리즈
                     continue
-                if slot == 'WP':
-                    edit('WP', lambda v: v[:-1] + ',' + q(t) + ']')
-                elif not no:
+                if not no:
                     need.append(f'{t}: {s}')
                 break
         if no:
             # 번호를 직접 준 책은 출판사 시리즈 칸에 꽂습니다 (예: MD:225)
             slot, _, n = no.partition(':')
             size = {v[0]: v[1] for v in SERIES.values()}.get(slot)
-            if not size or slot == 'WP' or not n.isdigit():
+            if not size or not n.isdigit():
                 raise SystemExit(f'번호는 MD:225처럼 적어요: {no}')
             if not re.search(rf'^const {slot}=\{{.*?\b{n}"?:', js, re.M):
                 edit(slot, lambda v: v[:-1] + f',{n}:{q(t)}}}')
