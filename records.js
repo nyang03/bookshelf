@@ -1,7 +1,6 @@
 // 독서 기록을 읽는 곳. 지난번 기록을 먼저 그리고, 새 기록을 받으면 다시 그려요
 {
   const URL_ = 'https://bookshelf.jamdark0530.workers.dev/books';
-  try { localStorage.removeItem('quotes'); } catch {} // 없앤 문장 카드가 남긴 기록
   const saved = () => { try { return JSON.parse(localStorage.books); } catch { return null; } };
   const ask = async (query = '') => {
     const r = await fetch(URL_ + query, { signal: AbortSignal.timeout?.(15e3) });
