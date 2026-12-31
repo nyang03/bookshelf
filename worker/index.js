@@ -101,7 +101,7 @@ async function load(env) {
   return books.map(b => toBook(b, names, author, genre)).filter(b => b.t);
 }
 
-// 노션의 빈 책표지에 예스24 표지 주소를 넣습니다. 이미 있는 표지는 바꾸지 않습니다
+// 노션의 빈 책표지에 예스24 표지 주소를 넣습니다. 주소가 .jpg로 끝나야 노션 갤러리가 그림으로 봅니다. 이미 있는 표지는 바꾸지 않습니다
 async function fillCovers(env) {
   if (filling || Date.now() < fillAfter) return;
   filling = true;
@@ -112,7 +112,7 @@ async function fillCovers(env) {
         const r = await fetch(`https://api.notion.com/v1/pages/${id}`, {
           method: 'PATCH',
           headers: { Authorization: `Bearer ${env.NOTION_TOKEN.trim()}`, 'Notion-Version': '2026-12-01', 'Content-Type': 'application/json' },
-          body: JSON.stringify({ properties: { '책표지': { files: [{ type: 'external', name: '표지.jpg', external: { url: `https://image.yes24.com/goods/${x.id}/XL` } }] } } }),
+          body: JSON.stringify({ properties: { '책표지': { files: [{ type: 'external', name: '표지.jpg', external: { url: `https://image.yes24.com/goods/${x.id}/XL.jpg` } }] } } }),
         });
         fillStatus = r.status;
         // 수정 권한이 없으면 한 시간 뒤에 다시 해 봅니다
