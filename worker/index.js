@@ -1,5 +1,5 @@
 // 노션 비밀 키를 공개하지 않고 책꽂이에 독서 기록을 보내 주는 서버
-//   GET /books        노션 도서DB의 책 목록 (?quick=1이면 노션을 기다리지 않고 저장해 둔 목록)
+//   GET /books        노션 도서DB의 책 목록 (?quick=1이면 노션을 기다리지 않고 저장해 둔 목록, ?now=1이면 지금 목록)
 //   GET /find?t=제목  목록에 있는 책의 예스24 정보 (상품 번호, 책 높이, 시리즈)
 //   GET /sentences    책 페이지의 '문장 수집' 표에서 모은 모든 문장 (문장 서랍)
 //   GET /quotes       그중 분홍색으로 칠한 문장에서 무작위로 고른 것 (메인 카드)
@@ -159,8 +159,8 @@ async function keep(env, rows) {
 }
 
 // 저장해 둔 목록을 바로 돌려줄 때도 언제나 약속(Promise)으로 돌려줍니다
-async function books(env, ctx) {
-  if (cache.rows && Date.now() - cache.at < FRESH) return cache.rows;
+async function books(env, ctx, wait = FRESH) {
+  if (cache.rows && Date.now() - cache.at < wait) return cache.rows;
   // 동시에 여러 명이 열어도 노션은 한 번만 읽습니다
   cache.wait ||= load(env)
     .then(rows => { cache.rows = rows; cache.at = Date.now(); const job = keep(env, rows); return ctx ? (ctx.waitUntil(job), rows) : job.then(() => rows); })
@@ -557,7 +557,8 @@ export default {
       if (url.pathname === '/books') {
         const quick = url.searchParams.has('quick') && (cache.rows || await kept(env));
         if (quick) return send(quick);
-        const rows = await books(env, ctx);
+        // 새로고침 버튼(now=1)은 3초만 지나도 노션을 다시 읽습니다
+        const rows = await books(env, ctx, url.searchParams.has('now') ? 3e3 : FRESH);
         if (empty.length) ctx.waitUntil(fillCovers(env));
         return send(rows);
       }

@@ -19,6 +19,8 @@ button,input{font:inherit;color:inherit}
 #tabs [aria-selected=true]{color:var(--ink);font-weight:800;border-color:var(--pink)}
 #top{display:flex;align-items:center;gap:14px;margin-top:12px}#sum{margin:0}
 #pg{display:flex;align-items:center;font-size:14px;color:var(--sub);flex:none}#pg button{width:44px;height:44px;border:0;background:none;color:var(--pink);font-size:18px;cursor:pointer}
+#re{width:44px;height:44px;margin-left:-14px;padding:0;border:0;background:none;color:var(--pink);cursor:pointer;flex:none;display:grid;place-items:center}#pg[hidden]+#re{margin-left:-6px}#re svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#re[aria-busy=true] svg{animation:re .8s linear infinite}#re.bad{color:var(--sub);opacity:.5}@media(max-width:500px){#top{gap:8px}#pg button,#re{width:36px}#re{margin-left:-6px}}@keyframes re{to{rotate:360deg}}@media(prefers-reduced-motion:reduce){#re[aria-busy=true] svg{animation:none;opacity:.4}}
 #sum b{font-size:30px;font-weight:800;margin-right:4px}
 #tools{display:flex;gap:8px;margin-top:10px}
 #q{flex:1;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:transparent;font-size:16px}
@@ -60,13 +62,13 @@ body{position:relative}
 </style></head><body><main>
 <h1>독서 책꽂이</h1>
 <div id="tabs" role="tablist" aria-label="책꽂이 고르기"></div>
-<div id="top"><p id="sum"></p><div id="pg" hidden><button id="pp" aria-label="앞 책장">←</button><span id="pt" aria-live="polite"></span><button id="pn" aria-label="다음 책장">→</button></div></div>
+<div id="top"><p id="sum"></p><div id="pg" hidden><button id="pp" aria-label="앞 책장">←</button><span id="pt" aria-live="polite"></span><button id="pn" aria-label="다음 책장">→</button></div><button id="re" aria-label="새로고침" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6L16.5 7.3M16.5 3v4.3h-4.3"/></svg></button></div>
 <div id="tools"><input id="q" type="search" placeholder="제목으로 찾기" aria-label="제목으로 찾기"><button id="life" aria-pressed="false">인생책만</button></div>
 <div id="shelf"></div>
 <p class="note">책 정보와 이미지: <a href="https://www.yes24.com" target="_blank" rel="noopener" style="color:inherit">예스24</a></p>
 </main>
 <aside id="card" aria-live="polite" hidden><div id="bd"><i id="sp"></i><img id="cv" alt="" hidden><div id="tx"></div><button id="pv" aria-label="이전 책">←</button><button id="nx" aria-label="다음 책">→</button></div><p id="wd" hidden></p><div id="ln"></div></aside>
-<script src="books.js?7"></script><script src="link.js?8"></script><script src="records.js?3"></script>
+<script src="books.js?8"></script><script src="link.js?8"></script><script src="records.js?4"></script>
 <script>{
 const $=i=>document.getElementById(i),card=$('card'),main=document.querySelector('main');
 const shut=()=>{card.hidden=true;cur=-1;document.querySelector('.row .on')?.classList.remove('on')};
@@ -182,7 +184,7 @@ return main.offsetHeight<=innerHeight}
 const said=new Map(),idOf=u=>u?.match(/[0-9a-f]{32}(?=$|[?#])/)?.[0];
 const write=x=>{const p=$('wd');p.hidden=!x;p.textContent=x.replace(/\s+/g,' ');if(x)for(let z=12;z>=10;z-=.5){p.style.fontSize=z+'px';if(p.scrollHeight<=z*1.5*2+2)break}};
 // 저장된 한줄평을 먼저 보여주고, 잠깐 머물러 있으면 노션에서 방금 고친 내용을 읽어요
-let wait=0;const word=(b,i)=>{clearTimeout(wait);const id=b.blank?'':idOf(b.u),old=said.get(id);write(old?.w||'');if(!id||old&&Date.now()-old.at<3e4)return;
+let wait=0;const word=b=>{clearTimeout(wait);const id=b.blank?'':idOf(b.u),old=said.get(id);write(old?.w||'');if(!id||old&&Date.now()-old.at<3e4)return;
 const read=async now=>{try{const r=await fetch(`${LIVE}/page?id=${id}${now}`);if(!r.ok)return;const w=(await r.json()).w||'',o=said.get(id);if(!now&&o?.at)return;said.set(id,{w,at:now?Date.now():0});
 if(!card.hidden&&idOf(flat[cur]?.u)===id&&w!==(o?.w||'')){write(w);seat(true)}}catch{}};
 if(!old)read('');wait=setTimeout(read,700,'&now=1')};
@@ -192,7 +194,7 @@ const cv=$('cv'),has=!b.blank&&cover(b);cv.hidden=true;$('sp').hidden=false;cv.o
 const a=document.createElement('b'),s=document.createElement('span'),d=document.createElement('span');a.textContent=(b.no?b.no+'. ':'')+(b.t||'아직 제목이 없는 칸');
 const f=x=>`20${x.slice(0,2)}.${x.slice(2,4)}.${x.slice(4,6)}`;
 if(b.blank)s.textContent='아직 안 읽은 책';else{s.textContent=[b.r?'★'.repeat(b.r)+'☆'.repeat(5-b.r):'별점 없음',b.life?'인생책':''].filter(Boolean).join(' · ');if(b.a?.length)s.textContent=b.a.join(', ')+' · '+s.textContent;d.textContent=[b.read?f(b.d)+' 다 읽음':f(b.d)+' 시작',b.p?b.p+'쪽':''].filter(Boolean).join(' · ')}
-$('tx').replaceChildren(a,s,d);$('ln').replaceChildren();if(b.u)$('ln').append(toBook(Object.assign(document.createElement('a'),{textContent:'내 책 페이지'}),b.u));if(!b.blank&&b.v[0]){const k=document.createElement('a');k.href='https://www.yes24.com/product/goods/'+b.v[0];k.target='_blank';k.rel='noopener';k.textContent='예스24';$('ln').append(k)}word(b,i);seat(stay)}
+$('tx').replaceChildren(a,s,d);$('ln').replaceChildren();if(b.u)$('ln').append(toBook(Object.assign(document.createElement('a'),{textContent:'내 책 페이지'}),b.u));if(!b.blank&&b.v[0]){const k=document.createElement('a');k.href='https://www.yes24.com/product/goods/'+b.v[0];k.target='_blank';k.rel='noopener';k.textContent='예스24';$('ln').append(k)}word(b);seat(stay)}
 for(const[k,n]of T){const b=document.createElement('button');b.role='tab';b.dataset.t=k;b.id='tab-'+k;b.textContent=n;b.onclick=()=>{location.hash=k};$('tabs').append(b)}
 const route=()=>{const h=location.hash.slice(1);tab=T.some(t=>t[0]===h)?h:'mine';draw()};
 addEventListener('hashchange',route);
@@ -205,7 +207,7 @@ let W0=0;const ro=new ResizeObserver(()=>{const n=$('shelf').clientWidth;if(n!==
 let H0=innerHeight;addEventListener('resize',()=>{if(innerHeight!==H0){H0=innerHeight;const c=cur,y=scrollY;draw();if(c>=0)pick(c);scrollTo(0,y)}});
 // 노션의 지금 기록으로 바꿔요. 달라진 게 없으면 화면을 다시 그리지 않아요
 const KEYS={minumsa:'민음사',changbi:'창비',wisdom:'위즈덤하우스',munhak:'문학동네',moonji:'문학과지성',hyundai:'현대지성'};
-const redraw=()=>{const t=flat[cur]?.t,n=flat[cur]?.no,y=scrollY;draw();const i=!t&&!n?-1:flat.findIndex(b=>t?b.t===t:n&&b.no===n);if(i>=0)pick(i);scrollTo(0,y)};
+const redraw=()=>{const t=flat[cur]?.t,n=flat[cur]?.no,y=scrollY,pg=page;draw();if(pages>1&&pg<pages)show(pg);const i=!t&&!n?-1:flat.findIndex(b=>t?b.t===t:n&&b.no===n);if(i>=0)pick(i);scrollTo(0,y)};
 // 시리즈 번호를 알면 그 칸에 꽂아요. 이미 다른 책이 있는 칸은 건드리지 않아요
 const SLOT={MIN:[MIN,MINU,'min'],CB:[CB,CBU,'cb'],MD:[MD,MDU,'md'],MJ:[MJ,MJU,'mj'],WP:[WP,WPU,'wp'],YJ:[YJ,YJU,'yj'],SY:[SY,SYU,'sy'],HD:[HD,HDU,'hd']},plain=s=>s.toLowerCase().replace(/\s\d+$/,'').replace(/[^\p{L}\p{N}]/gu,'');
 // 노션 번호 칸에 적은 값(force)은 자동으로 찾은 번호보다 먼저예요
@@ -230,4 +232,8 @@ const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c,b.u,b.a,b.g,b.k)));for
 for(const k in PSLOT)for(const t of PUB[k]){const slot=PSLOT[k];if(plain(t).length>1&&Object.values(SLOT[slot][1]).some(v=>plain(v)===plain(t)))place(t,{slot,n:0})}redraw()};
 last=j;use();const fresh=l.filter(b=>b.n&&!at(b.t,b.n)&&!asked.has(b.t+b.n)||!Y[b.t]&&!RAW.includes('\n'+b.t+'|')).slice(0,20);fresh.forEach(b=>asked.add(b.t+b.n));if(fresh.length){await Promise.all(fresh.map(meet));use()}}catch{}finally{busy=false;if(next){const n=next;next=null;sync(n)}}};
 records(sync);
-}</script><script src="fresh.js"></script></body></html>
+// 새로고침: 노션의 지금 기록과 한줄평을 다시 읽고, 새로 배포된 화면이 있으면 화면도 바꿔요
+// 웹에 공개된 페이지(notion.site)에서는 방문자에게 버튼을 보여주지 않아요
+{const h=(()=>{try{return new URL(location.ancestorOrigins?.length?[...location.ancestorOrigins].pop():document.referrer).hostname}catch{return''}})();$('re').hidden=!(/(^|\.)notion\.(so|com)$/.test(h)||!h&&window!==window.parent&&(/Notion|Electron|; wv\)/.test(navigator.userAgent)||!/Safari\/|Firefox\//.test(navigator.userAgent)))}
+$('re').onclick=async e=>{e.stopPropagation();const r=$('re');if(r.ariaBusy==='true')return;r.ariaBusy='true';r.classList.remove('bad');said.clear();const[ok]=await Promise.all([records.now(),new Promise(z=>setTimeout(z,600)),window.freshen?.()]);r.ariaBusy='false';r.classList.toggle('bad',!ok);if(cur>=0&&!card.hidden)word(flat[cur])};
+}</script><script src="fresh.js?2"></script></body></html>

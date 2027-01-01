@@ -35,6 +35,10 @@
       busy = true;
       try { const l = await fresh(); got = true; put(l); } catch { if (!shown) draw(null); } finally { busy = false; }
     };
+    // 새로고침 버튼: 기다리지 않고 노션의 지금 기록을 읽어요. 못 읽으면 false
+    records.now = async () => {
+      try { const l = await ask('?now=1'); got = true; try { localStorage.books = JSON.stringify({ at: Date.now(), l }); } catch {} put(l); return true; } catch { return false; }
+    };
     sync();
     setInterval(sync, 60e3);
     document.addEventListener('visibilitychange', sync);

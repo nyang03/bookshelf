@@ -1,6 +1,6 @@
 // 새로 배포되면 저장된 옛 화면 대신 새 화면을 스스로 다시 불러와요
 {
-  const check = async () => {
+  const check = window.freshen = async () => {
     if (document.hidden) return;
     try {
       const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }), at = r.headers.get('last-modified');
