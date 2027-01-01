@@ -16,7 +16,7 @@ from pathlib import Path
 
 JS = Path(__file__).resolve().parent.parent / 'books.js'
 NOT_FOUND = 'SEARCH_001'
-READ = {'완독', '추천', '재독'}
+READ = {'완독', '추천', '재독', '구매한 책'}
 # 출판사 이름에 든 말 -> PUB 키
 PUBS = {'민음사': 'minumsa', '창비': 'changbi', '위즈덤하우스': 'wisdom', '문학동네': 'munhak', '문학과지성': 'moonji', '현대지성': 'hyundai'}
 # 예스24 시리즈 이름 -> (칸 이름, 칸 수 이름)

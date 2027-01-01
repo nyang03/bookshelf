@@ -19,7 +19,7 @@ const PUBLISHERS = '4382500c-25a5-81cc-a269-000bb3d1af31';
 const YEARS = '6c0446d2-b771-4bf2-bfb3-57218cc07047';
 const BASKET = '44daedb7-3c20-4252-b3e3-a7ba22afd595';
 const ORIGIN = 'https://nyang03.github.io';
-const READ = ['완독', '추천', '재독'];
+const READ = ['완독', '추천', '재독', '구매한 책']; // 구매한 책은 사서 다 읽은 책
 const FRESH = 20e3; // 노션을 다시 읽기까지 기다리는 시간
 
 let cache = { at: 0, rows: null, wait: null };
