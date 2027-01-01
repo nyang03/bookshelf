@@ -48,10 +48,11 @@ body{position:relative}
 #card{position:absolute;z-index:5;width:min(370px,calc(100vw - 16px));background:var(--panel);border-radius:10px;box-shadow:0 4px 18px #0003,0 0 0 1px light-dark(#ecd3dd,#4a333c)}
 #card::before{content:'';position:absolute;left:var(--ax);top:-6px;width:12px;height:12px;margin-left:-6px;background:inherit;transform:rotate(45deg);box-shadow:-1px -1px 0 light-dark(#ecd3dd,#4a333c)}
 #card.up::before{top:auto;bottom:-6px;box-shadow:1px 1px 0 light-dark(#ecd3dd,#4a333c)}
-#card>div{padding:12px 14px;display:flex;gap:12px;align-items:center}
+#bd{padding:12px 14px 8px;display:flex;gap:12px;align-items:center}
 #sp{height:112px;border-radius:2px;flex:none;background:center/100% 100% no-repeat;box-shadow:0 0 0 .5px #0004}
 #cv{height:112px;max-width:100px;border-radius:2px;flex:none;box-shadow:0 0 0 .5px #0004;object-fit:contain}
-#tx a{color:var(--pink);font-size:14px;display:inline-block;padding:4px 0;margin-right:12px}#tx a+a{color:var(--sub)}
+#wd{margin:0 14px 4px;font-size:12px;line-height:1.5;text-align:left;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#ln{padding:0 14px 8px}#ln a{color:var(--pink);font-size:14px;display:inline-block;padding:4px 0;margin-right:16px}#ln a+a{color:var(--sub)}
 #tx{flex:1}#tx b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:18px;line-height:1.3}#tx span{display:block;font-size:14px;color:var(--sub)}
 #card button{width:44px;height:44px;margin:-4px;border:0;border-radius:50%;color:var(--pink);font-size:18px;background:none;cursor:pointer;flex:none}
 @media(max-height:700px){main{padding:8px 16px 1px}h2{margin:12px 0 8px}#shelf .note{display:none}}
@@ -64,7 +65,7 @@ body{position:relative}
 <div id="shelf"></div>
 <p class="note">책 정보와 이미지: <a href="https://www.yes24.com" target="_blank" rel="noopener" style="color:inherit">예스24</a></p>
 </main>
-<aside id="card" aria-live="polite" hidden><div><i id="sp"></i><img id="cv" alt="" hidden><div id="tx"></div><button id="pv" aria-label="이전 책">←</button><button id="nx" aria-label="다음 책">→</button></div></aside>
+<aside id="card" aria-live="polite" hidden><div id="bd"><i id="sp"></i><img id="cv" alt="" hidden><div id="tx"></div><button id="pv" aria-label="이전 책">←</button><button id="nx" aria-label="다음 책">→</button></div><p id="wd" hidden></p><div id="ln"></div></aside>
 <script src="books.js?7"></script><script src="link.js?8"></script><script src="records.js?3"></script>
 <script>{
 const $=i=>document.getElementById(i),card=$('card'),main=document.querySelector('main');
@@ -177,13 +178,21 @@ if(tab==='munhak')poem('munhak','문학동네시인선',SIZE.md,MD,MDU,'문학�
 if(tab==='moonji')poem('moonji','문학과지성 시인선',SIZE.mj,MJ,MJU,'문학과지성사');
 if(tab==='hyundai'){const n=put(HD),l=pub('hyundai').filter(b=>!n.includes(b.t));sum(n.length,'권을 현대지성 클래식에 꽂았어요');group('현대지성 클래식',`1~${SIZE.hd}번`,slots(SIZE.hd,HD,HDU,HDY));if(l.length)group('그 밖에 읽은 현대지성 책',l.length+'권',l)}
 return main.offsetHeight<=innerHeight}
+// 한줄평은 쪽수 아래에 보여줘요. 두 줄에 들어가게 글씨를 10px까지 줄이고, 그래도 길면 세 줄까지 보여줘요
+const said=new Map(),idOf=u=>u?.match(/[0-9a-f]{32}(?=$|[?#])/)?.[0];
+const write=x=>{const p=$('wd');p.hidden=!x;p.textContent=x.replace(/\s+/g,' ');if(x)for(let z=12;z>=10;z-=.5){p.style.fontSize=z+'px';if(p.scrollHeight<=z*1.5*2+2)break}};
+// 저장된 한줄평을 먼저 보여주고, 잠깐 머물러 있으면 노션에서 방금 고친 내용을 읽어요
+let wait=0;const word=(b,i)=>{clearTimeout(wait);const id=b.blank?'':idOf(b.u),old=said.get(id);write(old?.w||'');if(!id||old&&Date.now()-old.at<3e4)return;
+const read=async now=>{try{const r=await fetch(`${LIVE}/page?id=${id}${now}`);if(!r.ok)return;const w=(await r.json()).w||'',o=said.get(id);if(!now&&o?.at)return;said.set(id,{w,at:now?Date.now():0});
+if(!card.hidden&&idOf(flat[cur]?.u)===id&&w!==(o?.w||'')){write(w);seat(true)}}catch{}};
+if(!old)read('');wait=setTimeout(read,700,'&now=1')};
 function pick(i,stay){if(!flat[i])return shut();card.hidden=false;document.querySelector('.row .on')?.classList.remove('on');cur=i;const b=flat[i],at=document.querySelector(`[data-i="${i}"]`);at.classList.add('on');if(pages>1&&at.closest('.row').pg!==page)show(at.closest('.row').pg);
 const z=$('sp').style;z.width=Math.max(8,112/400*(b.blank?b.w:b.v[1]||30))+'px';z.backgroundColor=b.blank?'var(--blank)':b.v[3];z.backgroundImage=!b.blank&&b.v[1]?`url(${src(b.v[0])})`:'none';// 표지를 보여주고, 표지가 없거나 불러오지 못하면 책등을 보여줘요
 const cv=$('cv'),has=!b.blank&&cover(b);cv.hidden=true;$('sp').hidden=false;cv.onload=()=>{cv.hidden=false;$('sp').hidden=true;if(!card.hidden)seat(true)};cv.removeAttribute('src');if(has){cv.alt=b.t+' 표지';cv.src=has}
 const a=document.createElement('b'),s=document.createElement('span'),d=document.createElement('span');a.textContent=(b.no?b.no+'. ':'')+(b.t||'아직 제목이 없는 칸');
 const f=x=>`20${x.slice(0,2)}.${x.slice(2,4)}.${x.slice(4,6)}`;
 if(b.blank)s.textContent='아직 안 읽은 책';else{s.textContent=[b.r?'★'.repeat(b.r)+'☆'.repeat(5-b.r):'별점 없음',b.life?'인생책':''].filter(Boolean).join(' · ');if(b.a?.length)s.textContent=b.a.join(', ')+' · '+s.textContent;d.textContent=[b.read?f(b.d)+' 다 읽음':f(b.d)+' 시작',b.p?b.p+'쪽':''].filter(Boolean).join(' · ')}
-$('tx').replaceChildren(a,s,d);if(b.u)$('tx').append(toBook(Object.assign(document.createElement('a'),{textContent:'내 책 페이지'}),b.u));if(!b.blank&&b.v[0]){const k=document.createElement('a');k.href='https://www.yes24.com/product/goods/'+b.v[0];k.target='_blank';k.rel='noopener';k.textContent='예스24';$('tx').append(k)}seat(stay)}
+$('tx').replaceChildren(a,s,d);$('ln').replaceChildren();if(b.u)$('ln').append(toBook(Object.assign(document.createElement('a'),{textContent:'내 책 페이지'}),b.u));if(!b.blank&&b.v[0]){const k=document.createElement('a');k.href='https://www.yes24.com/product/goods/'+b.v[0];k.target='_blank';k.rel='noopener';k.textContent='예스24';$('ln').append(k)}word(b,i);seat(stay)}
 for(const[k,n]of T){const b=document.createElement('button');b.role='tab';b.dataset.t=k;b.id='tab-'+k;b.textContent=n;b.onclick=()=>{location.hash=k};$('tabs').append(b)}
 const route=()=>{const h=location.hash.slice(1);tab=T.some(t=>t[0]===h)?h:'mine';draw()};
 addEventListener('hashchange',route);
