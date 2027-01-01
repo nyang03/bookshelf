@@ -68,7 +68,7 @@ body{position:relative}
 <p class="note">책 정보와 이미지: <a href="https://www.yes24.com" target="_blank" rel="noopener" style="color:inherit">예스24</a></p>
 </main>
 <aside id="card" aria-live="polite" hidden><div id="bd"><i id="sp"></i><img id="cv" alt="" hidden><div id="tx"></div><button id="pv" aria-label="이전 책">←</button><button id="nx" aria-label="다음 책">→</button></div><p id="wd" hidden></p><div id="ln"></div></aside>
-<script src="books.js?8"></script><script src="link.js?8"></script><script src="records.js?4"></script>
+<script src="books.js?8"></script><script src="link.js?8"></script><script src="records.js?5"></script>
 <script>{
 const $=i=>document.getElementById(i),card=$('card'),main=document.querySelector('main');
 const shut=()=>{card.hidden=true;cur=-1;document.querySelector('.row .on')?.classList.remove('on')};
@@ -235,5 +235,5 @@ records(sync);
 // 새로고침: 노션의 지금 기록과 한줄평을 다시 읽고, 새로 배포된 화면이 있으면 화면도 바꿔요
 // 웹에 공개된 페이지(notion.site)에서는 방문자에게 버튼을 보여주지 않아요
 {const h=(()=>{try{return new URL(location.ancestorOrigins?.length?[...location.ancestorOrigins].pop():document.referrer).hostname}catch{return''}})();$('re').hidden=!(/(^|\.)notion\.(so|com)$/.test(h)||!h&&window!==window.parent&&(/Notion|Electron|; wv\)/.test(navigator.userAgent)||!/Safari\/|Firefox\//.test(navigator.userAgent)))}
-$('re').onclick=async e=>{e.stopPropagation();const r=$('re');if(r.ariaBusy==='true')return;r.ariaBusy='true';r.classList.remove('bad');said.clear();const[ok]=await Promise.all([records.now(),new Promise(z=>setTimeout(z,600)),window.freshen?.()]);r.ariaBusy='false';r.classList.toggle('bad',!ok);if(cur>=0&&!card.hidden)word(flat[cur])};
-}</script><script src="fresh.js?2"></script></body></html>
+$('re').onclick=async e=>{e.stopPropagation();const r=$('re');if(r.ariaBusy==='true')return;r.ariaBusy='true';r.classList.remove('bad');said.clear();const[ok]=await Promise.all([records.now(),new Promise(z=>setTimeout(z,600)),window.freshen?.()]);window.refreshOthers?.();r.ariaBusy='false';r.classList.toggle('bad',!ok);if(cur>=0&&!card.hidden)word(flat[cur])};
+}</script><script src="fresh.js?3"></script></body></html>

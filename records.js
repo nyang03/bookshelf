@@ -42,5 +42,6 @@
     sync();
     setInterval(sync, 60e3);
     document.addEventListener('visibilitychange', sync);
+    addEventListener('refresh', sync);
   };
 }

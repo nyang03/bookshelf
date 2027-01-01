@@ -10,6 +10,12 @@
       location.reload();
     } catch {}
   };
+  // 책꽂이의 새로고침 버튼을 누르면 같은 노션 페이지에 있는 다른 화면에도 알려요
+  try {
+    const all = new BroadcastChannel('refresh');
+    all.onmessage = () => { dispatchEvent(new Event('refresh')); check(); };
+    window.refreshOthers = () => all.postMessage(1);
+  } catch {}
   check();
   setInterval(check, 300e3);
   document.addEventListener('visibilitychange', check);

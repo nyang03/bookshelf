@@ -361,8 +361,8 @@ async function loadBasket(env) {
   if (todo.some(b => have[key(b)])) await env.SENTENCES.put(FOUND, JSON.stringify(have), { expirationTtl: 86400 }).catch(e => console.error(e.message));
   return l.map(b => { const f = have[key(b)] || { i: [] }; return { t: f.t || b.t, a: f.by || b.a, i: f.i, k: b.k }; });
 }
-async function inBasket(env) {
-  if (basket.out && Date.now() - basket.at < 60e3) return basket.out;
+async function inBasket(env, wait = 60e3) {
+  if (basket.out && Date.now() - basket.at < wait) return basket.out;
   basket.wait ||= loadBasket(env)
     .then(out => { basket.out = out; basket.at = Date.now(); return out; })
     .catch(e => { if (!basket.out) throw e; basket.at = Date.now() - 30e3; return basket.out; })
@@ -576,7 +576,7 @@ export default {
         }
         return send({ b, l: p?.l || [], w: p?.w || '', n: p?.n || [] });
       }
-      if (url.pathname === '/basket') return send(await inBasket(env));
+      if (url.pathname === '/basket') return send(await inBasket(env, url.searchParams.has('now') ? 3e3 : 60e3));
       if (url.pathname === '/quotes' || url.pathname === '/sentences') {
         const out = await (url.pathname === '/quotes' ? quotes : sentences)(env);
         ctx.waitUntil(collect(env));

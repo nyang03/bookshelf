@@ -95,12 +95,12 @@ const host=(()=>{try{return new URL(location.ancestorOrigins?.length?[...locatio
 $('add').hidden=!(/(^|\.)notion\.(so|com)$/.test(host)||!host&&window!==window.parent&&(/Notion|Electron|; wv\)/.test(navigator.userAgent)||!/Safari\/|Firefox\//.test(navigator.userAgent)));
 F.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();close()}});
 // 지난번 책탑을 먼저 보여주고, 새 목록을 받으면 다시 쌓아요
-const load=async()=>{if(document.hidden||Date.now()<rest)return;try{
-  const r=await fetch(LIVE+'/basket');if(!r.ok)throw r.status;
+const load=async now=>{if(document.hidden||Date.now()<rest)return;try{
+  const r=await fetch(LIVE+'/basket'+(now===true?'?now=1':''));if(!r.ok)throw r.status;
   const d=await r.json();if(Date.now()<rest)return;try{localStorage.basket=JSON.stringify(d)}catch{}await draw(d);
 }catch{if(!last)P.replaceChildren(el('p','지금은 책바구니를 읽지 못해요.',{className:'msg'}))}};
 addEventListener('click',e=>{if(!e.target.closest('#pile button,#card'))shut()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&open){const b=open;shut();b.e.focus()}});
 new ResizeObserver(fit).observe(P);
-(async()=>{try{await draw(JSON.parse(localStorage.basket))}catch{}load()})();setInterval(load,60e3);document.addEventListener('visibilitychange',load);
-}</script><script src="fresh.js?2"></script></body></html>
+(async()=>{try{await draw(JSON.parse(localStorage.basket))}catch{}load()})();setInterval(load,60e3);document.addEventListener('visibilitychange',load);addEventListener('refresh',()=>load(true));
+}</script><script src="fresh.js?3"></script></body></html>
