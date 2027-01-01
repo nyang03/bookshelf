@@ -42,4 +42,4 @@ const show=l=>{l=l.filter(b=>b.f).sort((a,b)=>b.d.slice(0,6).localeCompare(a.d.s
 const go=n=>g.scrollBy({left:n*Math.max(134,Math.floor(g.clientWidth/134)*134),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 $('pv').onclick=()=>go(-1);$('nx').onclick=()=>go(1);
 rows();addEventListener('resize',rows);records(l=>show(l||RAW.trim().split('\n').map(l=>{const[t,p,r,f,d]=l.split('|');return{t,f:+f,d,c:0}})));
-}</script><script src="fresh.js?3"></script></body></html>
+}</script><script src="fresh.js?4"></script></body></html>

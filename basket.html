@@ -103,4 +103,6 @@ addEventListener('click',e=>{if(!e.target.closest('#pile button,#card'))shut()})
 addEventListener('keydown',e=>{if(e.key==='Escape'&&open){const b=open;shut();b.e.focus()}});
 new ResizeObserver(fit).observe(P);
 (async()=>{try{await draw(JSON.parse(localStorage.basket))}catch{}load()})();setInterval(load,60e3);document.addEventListener('visibilitychange',load);addEventListener('refresh',()=>load(true));
-}</script><script src="fresh.js?3"></script></body></html>
+// 책꽂이의 빈칸에서 담은 책은 바로 쌓아요
+addEventListener('basket',()=>{try{put(JSON.parse(localStorage.basket))}catch{}});
+}</script><script src="fresh.js?4"></script></body></html>

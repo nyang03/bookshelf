@@ -54,7 +54,7 @@ body{position:relative}
 #sp{height:112px;border-radius:2px;flex:none;background:center/100% 100% no-repeat;box-shadow:0 0 0 .5px #0004}
 #cv{height:112px;max-width:100px;border-radius:2px;flex:none;box-shadow:0 0 0 .5px #0004;object-fit:contain}
 #wd{margin:0 14px 4px;font-size:12px;line-height:1.5;text-align:left;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-#ln{padding:0 14px 8px}#ln a{color:var(--pink);font-size:14px;display:inline-block;padding:4px 0;margin-right:16px}#ln a+a{color:var(--sub)}
+#ln{padding:0 14px 8px}#ln a{color:var(--pink);font-size:14px;display:inline-block;padding:4px 0;margin-right:16px}#ln a+a{color:var(--sub)}#ln button{width:auto;height:auto;min-height:36px;margin:0 12px 0 0;padding:0;border-radius:0;font-size:14px;text-decoration:underline}#ln button:disabled{text-decoration:none;cursor:default}#ln small{font-size:13px;color:var(--sub)}
 #tx{flex:1}#tx b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:18px;line-height:1.3}#tx span{display:block;font-size:14px;color:var(--sub)}
 #card button{width:44px;height:44px;margin:-4px;border:0;border-radius:50%;color:var(--pink);font-size:18px;background:none;cursor:pointer;flex:none}
 @media(max-height:700px){main{padding:8px 16px 1px}h2{margin:12px 0 8px}#shelf .note{display:none}}
@@ -180,6 +180,14 @@ if(tab==='munhak')poem('munhak','문학동네시인선',SIZE.md,MD,MDU,'문학�
 if(tab==='moonji')poem('moonji','문학과지성 시인선',SIZE.mj,MJ,MJU,'문학과지성사');
 if(tab==='hyundai'){const n=put(HD),l=pub('hyundai').filter(b=>!n.includes(b.t));sum(n.length,'권을 현대지성 클래식에 꽂았어요');group('현대지성 클래식',`1~${SIZE.hd}번`,slots(SIZE.hd,HD,HDU,HDY));if(l.length)group('그 밖에 읽은 현대지성 책',l.length+'권',l)}
 return main.offsetHeight<=innerHeight}
+// 내 노션에서 볼 때만 참이에요. 웹에 공개된 페이지(notion.site)에서는 고치는 버튼을 숨겨요
+const HOME=(()=>{const h=(()=>{try{return new URL(location.ancestorOrigins?.length?[...location.ancestorOrigins].pop():document.referrer).hostname}catch{return''}})();return (/(^|\.)notion\.(so|com)$/.test(h)||!h&&window!==window.parent&&(/Notion|Electron|; wv\)/.test(navigator.userAgent)||!/Safari\/|Firefox\//.test(navigator.userAgent)))})();
+// 안 읽은 칸의 책을 예스24에서 찾아 책바구니에 담아요
+const toBasket=b=>{const k=document.createElement('button'),n=document.createElement('small');k.type='button';k.textContent='책바구니에 담기';n.setAttribute('role','status');
+k.onclick=async e=>{e.stopPropagation();k.disabled=true;n.textContent='담는 중이에요';const ask=async(p,o)=>{let r;try{r=await fetch(LIVE+p,o)}catch{throw'지금은 연결되지 않아요.'}const d=await r.json().catch(()=>({}));if(!r.ok)throw d.error||'잠시 뒤에 다시 해 주세요.';return d};
+try{const l=await ask('/search?q='+encodeURIComponent(b.t)),pub=KEYS[tab]||'',w=x=>x.p.replace(/\s/g,'').includes(pub),same=l.filter(x=>plain(x.t)===plain(b.t)),x=same.find(w)||l.find(x=>w(x)&&plain(x.t).includes(plain(b.t)))||same[0];if(!x)throw'예스24에서 찾지 못했어요.';
+const r=await ask('/basket',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(x)});let old=[];try{old=JSON.parse(localStorage.basket)}catch{}
+try{localStorage.basket=JSON.stringify(r.list||[...old,r.made])}catch{}window.refreshOthers?.('basket');n.textContent='';k.textContent='담았어요'}catch(m){n.textContent=typeof m==='string'?m:'잠시 뒤에 다시 해 주세요.';k.disabled=/이미/.test(n.textContent)}if(!card.hidden&&k.isConnected)seat(true)};return[k,n]};
 // 한줄평은 쪽수 아래에 보여줘요. 두 줄에 들어가게 글씨를 10px까지 줄이고, 그래도 길면 세 줄까지 보여줘요
 const said=new Map(),idOf=u=>u?.match(/[0-9a-f]{32}(?=$|[?#])/)?.[0];
 const write=x=>{const p=$('wd');p.hidden=!x;p.textContent=x.replace(/\s+/g,' ');if(x)for(let z=12;z>=10;z-=.5){p.style.fontSize=z+'px';if(p.scrollHeight<=z*1.5*2+2)break}};
@@ -194,7 +202,7 @@ const cv=$('cv'),has=!b.blank&&cover(b);cv.hidden=true;$('sp').hidden=false;cv.o
 const a=document.createElement('b'),s=document.createElement('span'),d=document.createElement('span');a.textContent=(b.no?b.no+'. ':'')+(b.t||'아직 제목이 없는 칸');
 const f=x=>`20${x.slice(0,2)}.${x.slice(2,4)}.${x.slice(4,6)}`;
 if(b.blank)s.textContent='아직 안 읽은 책';else{s.textContent=[b.r?'★'.repeat(b.r)+'☆'.repeat(5-b.r):'별점 없음',b.life?'인생책':''].filter(Boolean).join(' · ');if(b.a?.length)s.textContent=b.a.join(', ')+' · '+s.textContent;d.textContent=[b.read?f(b.d)+' 다 읽음':f(b.d)+' 시작',b.p?b.p+'쪽':''].filter(Boolean).join(' · ')}
-$('tx').replaceChildren(a,s,d);$('ln').replaceChildren();if(b.u)$('ln').append(toBook(Object.assign(document.createElement('a'),{textContent:'내 책 페이지'}),b.u));if(!b.blank&&b.v[0]){const k=document.createElement('a');k.href='https://www.yes24.com/product/goods/'+b.v[0];k.target='_blank';k.rel='noopener';k.textContent='예스24';$('ln').append(k)}word(b);seat(stay)}
+$('tx').replaceChildren(a,s,d);$('ln').replaceChildren();if(b.u)$('ln').append(toBook(Object.assign(document.createElement('a'),{textContent:'내 책 페이지'}),b.u));if(!b.blank&&b.v[0]){const k=document.createElement('a');k.href='https://www.yes24.com/product/goods/'+b.v[0];k.target='_blank';k.rel='noopener';k.textContent='예스24';$('ln').append(k)}if(b.blank&&b.t&&HOME&&KEYS[tab])$('ln').append(...toBasket(b));word(b);seat(stay)}
 for(const[k,n]of T){const b=document.createElement('button');b.role='tab';b.dataset.t=k;b.id='tab-'+k;b.textContent=n;b.onclick=()=>{location.hash=k};$('tabs').append(b)}
 const route=()=>{const h=location.hash.slice(1);tab=T.some(t=>t[0]===h)?h:'mine';draw()};
 addEventListener('hashchange',route);
@@ -234,6 +242,6 @@ last=j;use();const fresh=l.filter(b=>b.n&&!at(b.t,b.n)&&!asked.has(b.t+b.n)||!Y[
 records(sync);
 // 새로고침: 노션의 지금 기록과 한줄평을 다시 읽고, 새로 배포된 화면이 있으면 화면도 바꿔요
 // 웹에 공개된 페이지(notion.site)에서는 방문자에게 버튼을 보여주지 않아요
-{const h=(()=>{try{return new URL(location.ancestorOrigins?.length?[...location.ancestorOrigins].pop():document.referrer).hostname}catch{return''}})();$('re').hidden=!(/(^|\.)notion\.(so|com)$/.test(h)||!h&&window!==window.parent&&(/Notion|Electron|; wv\)/.test(navigator.userAgent)||!/Safari\/|Firefox\//.test(navigator.userAgent)))}
+$('re').hidden=!HOME;
 $('re').onclick=async e=>{e.stopPropagation();const r=$('re');if(r.ariaBusy==='true')return;r.ariaBusy='true';r.classList.remove('bad');said.clear();const[ok]=await Promise.all([records.now(),new Promise(z=>setTimeout(z,600)),window.freshen?.()]);window.refreshOthers?.();r.ariaBusy='false';r.classList.toggle('bad',!ok);if(cur>=0&&!card.hidden)word(flat[cur])};
-}</script><script src="fresh.js?3"></script></body></html>
+}</script><script src="fresh.js?4"></script></body></html>

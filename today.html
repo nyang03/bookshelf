@@ -65,4 +65,4 @@ add(mix(saved()).slice(0,20));
 more();
 // 새로고침: 기억해 둔 문장을 비우고 새로 고른 문장부터 보여줘요
 addEventListener('refresh',async()=>{if(document.hidden||busy)return;busy=true;asked=Date.now();try{const l=await get('/quotes');if(l.length){seen.clear();all.length=0;try{localStorage.removeItem('quotes')}catch{}add(l);Q.scrollLeft=0;keep()}}catch{}finally{busy=false}});
-}</script><script src="fresh.js?3"></script></body></html>
+}</script><script src="fresh.js?4"></script></body></html>

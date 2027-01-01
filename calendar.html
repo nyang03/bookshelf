@@ -86,4 +86,4 @@ let W='';addEventListener('resize',()=>{const k=innerWidth+'x'+innerHeight;if(k!
 const go=n=>{m+=n;if(m<1){m=12;y--}if(m>12){m=1;y++}draw()};$('pv').onclick=()=>go(-1);$('nx').onclick=()=>go(1);
 records(x=>{if(!x){if(!l.length){l=RAW.trim().split('\n').map(x=>{const[t,p,r,f,d]=x.split('|');return{t,p:+p||0,d,c:0}});draw()}return}
   const j=JSON.stringify(x)+today();if(j!==last){last=j;l=x;draw()}});
-}</script><script src="fresh.js?3"></script></body></html>
+}</script><script src="fresh.js?4"></script></body></html>
