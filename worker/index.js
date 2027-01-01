@@ -9,6 +9,8 @@
 //   POST /basket      책바구니에 책 담기 (/search에서 찾은 책만, 하루 30권까지)
 //   POST /basket/out  책바구니에서 책 삭제 (노션 휴지통으로, 하루 20권까지)
 //   POST /basket/read 책바구니의 책을 읽는 중인 책으로 옮기기 (도서DB에 책 페이지를 만들고 책바구니에서 삭제)
+//   GET /record?id=   책 한 권의 기간, 별점, 한줄평, 상태 (기록 창)
+//   POST /record      기록 창에서 바꾼 것만 노션에 적기 (하루 40번까지)
 //   GET /cover?t=제목 노션 책표지 이미지로 이동 (예스24에 없는 책)
 const BOOKS = 'a2d0d87c-1961-4a64-b293-290661097502';
 const GENRES = 'fbcd1d15-09ee-4ee7-8f9f-ff712e533a38';
@@ -84,6 +86,7 @@ export function toBook(page, names, author = new Map(), genre = new Map()) {
 }
 
 // 분야와 저자 이름은 거의 안 바뀌니 한 시간에 한 번만 읽습니다. 못 읽어도 책 목록은 보냅니다
+const edited = new Map();
 const nameCache = new Map();
 async function named(env, id, wait = 3600e3) {
   const old = nameCache.get(id) || { at: 0, names: new Map() };
@@ -105,6 +108,8 @@ async function load(env) {
   ]);
   // 처음 보는 저자가 있으면 1분에 한 번까지 이름을 다시 읽습니다
   if (books.some(b => (b.properties['저자']?.relation || []).some(x => !author.has(x.id)))) author = await named(env, AUTHORS, 60e3);
+  // 방금 기록 창에서 고친 책은 노션 목록에 늦게 나와도 고친 내용으로 보여줍니다
+  books = books.map(b => { const n = edited.get(b.id); return n && Date.now() - n.at < 90e3 && n.page.last_edited_time >= b.last_edited_time ? n.page : b; });
   const names = new Map(pubs.map(p => [p.id, text(p.properties['이름'])]));
   covers = new Map(books.map(b => [text(b.properties['도서명']), fileUrl(b.properties['책표지'])]));
   pages = books.map(b => ({
@@ -376,7 +381,7 @@ const mark = async (env, x) => {
   const enc = new TextEncoder(), key = await crypto.subtle.importKey('raw', enc.encode('basket:' + env.NOTION_TOKEN.trim()), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return [...new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(JSON.stringify([x.id, x.t, x.a, x.h]))))].map(n => n.toString(16).padStart(2, '0')).join('').slice(0, 32);
 };
-const DAILY = { search: 200, add: 30, out: 20, read: 10 };
+const DAILY = { search: 200, add: 30, out: 20, read: 10, record: 40 };
 async function spend(env, kind) {
   const key = `${kind}-${new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)}`, n = +(await env.SENTENCES.get(key)) || 0;
   if (n >= DAILY[kind]) return false;
@@ -526,6 +531,85 @@ async function readIt(env, x) {
   } finally { making.delete(k); }
 }
 
+// 기록 창: 기간, 별점, 한줄평, 상태를 읽고 씁니다. 목록에 있는 책만 됩니다
+const STATES = ['읽는중', '완독', '추천', '재독', '구매한 책', '대여'];
+const api = (env, path, method = 'GET', body) => notion(`https://api.notion.com/v1/${path}`, {
+  method,
+  headers: { Authorization: `Bearer ${env.NOTION_TOKEN.trim()}`, 'Notion-Version': '2026-12-01', 'Content-Type': 'application/json' },
+  ...(body && { body: JSON.stringify(body) }),
+});
+const json = async r => { if (!r.ok) throw new Error(`notion ${r.status} ${(await r.text()).slice(0, 200)}`); return r.json(); };
+const listed = async (env, id) => /^[0-9a-f]{32}$/.test(id) && (cache.rows || await kept(env) || await books(env)).some(b => b.u.endsWith(id));
+export function toRecord({ properties: p }) {
+  const d = p['독서기간']?.date, s = d?.start || p['시작일자']?.date?.start || '';
+  return { s: s.slice(0, 10), e: (d?.end || '').slice(0, 10), r: (p['평점']?.select?.name.match(/⭐/g) || []).length, f: p['인생책']?.checkbox ? 1 : 0, st: p['책크리스트']?.select?.name || '' };
+}
+async function record(env, id) {
+  if (!await listed(env, id)) return [{ error: '목록에 없는 책이에요.' }, 404];
+  const [page, { w }] = await Promise.all([api(env, `pages/${id}`).then(json), readPage(env, id)]);
+  return [{ ...toRecord(page), w: w || '', states: STATES }, 200];
+}
+const day10 = x => x === '' || /^20\d\d-\d\d-\d\d$/.test(x) && !isNaN(Date.parse(x));
+// 바꾼 것만 받아서 노션에 보낼 모양으로 만듭니다. 잘못된 값이면 글로 알려 줍니다
+export function toChange(x, page) {
+  const now = toRecord(page), has = k => x[k] !== undefined, p = {};
+  if (has('s') || has('e')) {
+    const s = has('s') ? x.s : now.s, e = has('e') ? x.e : now.e;
+    if (!day10(s) || !day10(e)) return '날짜를 다시 골라 주세요.';
+    if (e && !s) return '시작한 날을 골라 주세요.';
+    if (e && e < s) return '끝난 날이 시작한 날보다 빨라요.';
+    p['독서기간'] = { date: s ? { start: s, end: e || null } : null };
+    p['시작일자'] = { date: s ? { start: s } : null };
+  }
+  if (has('r')) { if (![0, 1, 2, 3, 4, 5].includes(x.r)) return '별점을 다시 골라 주세요.'; p['평점'] = { select: x.r ? { name: '⭐'.repeat(x.r) } : null }; }
+  if (has('f')) p['인생책'] = { checkbox: !!x.f };
+  if (has('st')) { if (!STATES.includes(x.st)) return '상태를 다시 골라 주세요.'; p['책크리스트'] = { select: { name: x.st } }; }
+  const out = Object.keys(p).length ? { properties: p } : {};
+  // 책 아이콘 색: 인생책과 5점은 파랑, 4점은 초록, 3점 이하는 주황. 직접 고른 다른 아이콘은 그대로 둡니다
+  const r = has('r') ? x.r : now.r, f = has('f') ? x.f : now.f, book = f || r === 5 ? '📘' : r === 4 ? '📗' : r ? '📙' : '';
+  if ((has('r') || has('f')) && book && (!page.icon || ['📘', '📗', '📙'].includes(page.icon.emoji)) && page.icon?.emoji !== book) out.icon = { type: 'emoji', emoji: book };
+  return out;
+}
+// 한줄평은 책 페이지 맨 위 콜아웃에 적습니다. 지우면 원래 있던 '한줄평' 글자로 돌려놓습니다
+async function writeWord(env, id, w) {
+  const kids = async x => (await json(await api(env, `blocks/${x}/children?page_size=50`))).results;
+  const plain = b => (b[b.type]?.rich_text || []).map(t => t.plain_text ?? t.text?.content ?? '').join('');
+  const call = (await kids(id)).find(b => b.type === 'callout');
+  if (!call) return false;
+  let at = call, inner = call.has_children ? await kids(call.id) : [];
+  if (/^\s*문장\s*수집/.test(plain(call) || inner.map(plain).join(''))) return false;
+  const full = inner.filter(b => plain(b).trim());
+  // 여러 문단으로 나눠 적은 한줄평은 잃어버리지 않게 건드리지 않습니다
+  if (full.length > 1 || full.length && plain(call).replace(/한\s?줄\s?평/, '').trim() || inner.some(b => !b[b.type]?.rich_text)) return false;
+  if (!plain(call).trim() && inner.length) at = full[0] || inner[0];
+  await json(await api(env, `blocks/${at.id}`, 'PATCH', { [at.type]: { rich_text: [{ type: 'text', text: { content: w || '한줄평\n\n' }, annotations: { bold: true } }] } }));
+  return true;
+}
+async function putRecord(env, x) {
+  const id = String(x?.id || '');
+  if (!await listed(env, id)) return [{ error: '목록에 없는 책이에요.' }, 404];
+  if (x.w !== undefined && (typeof x.w !== 'string' || x.w.length > 500)) return [{ error: '한줄평은 500자까지 적을 수 있어요.' }, 400];
+  const page = await json(await api(env, `pages/${id}`)), change = toChange(x, page);
+  if (typeof change === 'string') return [{ error: change }, 400];
+  if (!await spend(env, 'record')) return [{ error: '오늘은 더 고칠 수 없어요. 노션에서 고쳐 주세요.' }, 429];
+  // 잘못 고쳤을 때 되돌릴 수 있게 고치기 전 값을 90일 동안 남겨 둡니다
+  const was = { ...toRecord(page), ...(x.w !== undefined && { w: (await readPage(env, id)).w || '' }) };
+  await env.SENTENCES.put(`was-${id}-${Date.now()}`, JSON.stringify(was), { expirationTtl: 90 * 86400 }).catch(e => console.error(e.message));
+  if (Object.keys(change).length) {
+    const r = await api(env, `pages/${id}`, 'PATCH', change);
+    if (!r.ok) {
+      console.error(`기록 ${r.status} ${(await r.text()).slice(0, 300)}`);
+      return [{ error: r.status === 403 ? "노션 연결에 '콘텐츠 업데이트' 권한이 필요해요." : '노션에 저장하지 못했어요. 잠시 뒤에 다시 해 주세요.' }, 502];
+    }
+    const next = await r.json();
+    edited.set(next.id, { at: Date.now(), page: next });
+  }
+  let word = true;
+  if (x.w !== undefined) word = await writeWord(env, id, x.w.trim()).catch(e => (console.error(e.message), false));
+  cache.at = 0; live.delete(id);
+  return [word ? { ok: 1 } : { ok: 1, note: '한줄평은 저장하지 못했어요. 노션에서 적어 주세요.' }, 200];
+}
+
 export default {
   // 아무도 열지 않아도 5분마다 새로 적은 문장을 모읍니다
   async scheduled(event, env) {
@@ -538,13 +622,14 @@ export default {
       status,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': ORIGIN, 'Cache-Control': age ? `public, max-age=${age}` : 'no-store' },
     });
-    const change = req.method === 'POST' && { '/basket': putIn, '/basket/out': takeOut, '/basket/read': readIt }[url.pathname];
+    const change = req.method === 'POST' && { '/basket': putIn, '/basket/out': takeOut, '/basket/read': readIt, '/record': putRecord }[url.pathname];
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': ORIGIN, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } });
     if (req.method !== 'GET' && !change) return send({ error: '받지 않는 요청이에요' }, 405);
     try {
-      if (change || url.pathname === '/search') {
-        if (req.headers.get('Origin') !== ORIGIN) return send({ error: '책탑에서만 할 수 있어요' }, 403);
+      if (change || url.pathname === '/search' || url.pathname === '/record') {
+        if (req.headers.get('Origin') !== ORIGIN) return send({ error: '내 책꽂이에서만 할 수 있어요' }, 403);
         if (change) return send(...await change(env, await req.json().catch(() => null)));
+        if (url.pathname === '/record') return send(...await record(env, url.searchParams.get('id') || ''));
         const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
         if (!q) return send([]);
         return await spend(env, 'search') ? send(await search(env, q)) : send({ error: '오늘은 더 찾을 수 없어요. 내일 다시 해 주세요.' }, 429);
