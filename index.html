@@ -86,12 +86,12 @@ const cover=b=>b.v[0]?`https://image.yes24.com/goods/${b.v[0]}/L`:b.c?`${LIVE}/c
 const hash=s=>[...s].reduce((n,c)=>(n*31+c.codePointAt())%99991,7);
 // 노션을 읽어 주는 서버 주소. 비어 있거나 답이 없으면 books.js에 저장된 기록을 보여줘요
 const LIVE='https://bookshelf.jamdark0530.workers.dev';
-const make=(t,p,r,f,d,c,u,a=[],g=[],k=0)=>({t,c,u,a,g,pick:k===1,p:+p||0,r:+r,life:+f===1,d,read:d.length===6,y:'20'+d.slice(0,2),v:Y[t]||[0,0,205,'#8b8680']});
+const make=(t,p,r,f,d,c,u,a=[],g=[],k=0,h=0)=>({t,c,u,a,g,pick:k===1,own:h===1,p:+p||0,r:+r,life:+f===1,d,read:d.length===6,y:'20'+d.slice(0,2),v:Y[t]||[0,0,205,'#8b8680']});
 let B,by;
 const fill=l=>{B=l.sort((a,b)=>b.d.slice(0,6).localeCompare(a.d.slice(0,6)));by=new Map(B.map(b=>[b.t,b]))};
 fill(RAW.trim().split('\n').map(l=>make(...l.split('|').slice(0,5))));
 const slots=(n,m={},u={},yy={})=>Array.from({length:n},(_,i)=>by.has(m[i+1])?{...by.get(m[i+1]),no:i+1,...(yy[i+1]&&{v:yy[i+1]})}:{no:i+1,t:u[i+1]||'',blank:1,w:18+hash('w'+i*7)%14});
-const T=[['mine','내가 읽은 책'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스'],['munhak','문학동네'],['moonji','문학과지성'],['hyundai','현대지성'],['author','작가별'],['genre','분야별']];
+const T=[['mine','내가 읽은 책'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스'],['munhak','문학동네'],['moonji','문학과지성'],['hyundai','현대지성'],['author','작가별'],['genre','분야별'],['home','🏠','내 집 서재']];
 let tab='mine',life=false,q='',flat=[],cur=-1;
 let R=150;
 // 창비시선인데 책등 사진이 없는 책은 그 시리즈의 책등처럼 그려요 (표지 가운데 네모의 색, 제목, 번호, 시인)
@@ -125,7 +125,7 @@ function pub(k){return PUB[k].map(t=>by.get(t)).filter(Boolean)}
 const put=m=>Object.values(m).filter(t=>by.has(t))
 // 노션 페이지 스크롤이 책꽂이에 걸리지 않게, 언제나 한 화면에 맞춰요.
 // 책 크기를 조금씩 줄여 보고, 그래도 넘치면 책장을 여러 장으로 나눠 ← →로 넘겨요
-const FIT=new Set(['mine','author','genre']); // 책 크기를 줄여 맞추는 탭
+const FIT=new Set(['mine','author','genre','home']); // 책 크기를 줄여 맞추는 탭
 let MR=150,JR=110,page=0,pages=1;
 const rows=()=>[...document.querySelectorAll('.row')];
 const show=n=>{page=n;$('pt').textContent=`${n+1} / ${pages}`;rows().forEach(r=>{r.hidden=r.pg!==n});$('shelf').querySelectorAll('section').forEach(s=>{s.hidden=!s.querySelector('.row:not([hidden])')})};
@@ -173,6 +173,8 @@ const l=[...m].filter(([n])=>!many(n)),ko=(a,b)=>a[0].localeCompare(b[0],'ko'),t
 if(l.length){sum(l.length,'명의 작가를 만났어요');if(two.length)authors('여러 권 읽은 작가',two.length+'명',two,MR);
 const one=[...new Set([...l.filter(x=>x[1].length<2).sort(ko),...[...m].filter(([n])=>many(n))].flatMap(x=>x[1]))].filter(b=>!in2.has(b));group('한 권 읽은 작가','가나다순',one,MR);}
 else{sum('','');note('저자 기록을 불러오는 중이에요.')}}
+// 도서DB 책크리스트가 '구매한 책'인 책
+if(tab==='home'){const l=B.filter(b=>b.own);sum(l.length,'권이 집에 있어요');if(l.length)group('내 집 서재',l.length+'권',l,MR);else note('구매한 책이 아직 없어요.')}
 if(tab==='genre'){const m=new Map();for(const b of B)for(const g of b.g.length?b.g:['분야 없음'])m.set(g,[...(m.get(g)||[]),b]);
 const l=[...m].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0],'ko'));
 if(B.some(b=>b.g.length)){sum(l.filter(x=>x[0]!=='분야 없음').length,'개 분야를 읽었어요');for(const[n,bs]of l.filter(x=>x[1].length>=10))group(n,bs.length+'권',bs,MR);
@@ -214,7 +216,7 @@ const a=document.createElement('b'),s=document.createElement('span'),d=document.
 const f=x=>`20${x.slice(0,2)}.${x.slice(2,4)}.${x.slice(4,6)}`;
 if(b.blank)s.textContent='아직 안 읽은 책';else{s.textContent=[b.r?'★'.repeat(b.r)+'☆'.repeat(5-b.r):'별점 없음',b.life?'인생책':''].filter(Boolean).join(' · ');if(b.a?.length)s.textContent=b.a.join(', ')+' · '+s.textContent;d.textContent=[b.read?f(b.d)+' 다 읽음':f(b.d)+' 시작',b.p?b.p+'쪽':''].filter(Boolean).join(' · ')}
 $('tx').replaceChildren(a,s,d);$('ln').replaceChildren();if(b.u)$('ln').append(toBook(Object.assign(document.createElement('a'),{textContent:'내 책 페이지'}),b.u));if(!b.blank&&b.v[0]){const k=document.createElement('a');k.href='https://www.yes24.com/product/goods/'+b.v[0];k.target='_blank';k.rel='noopener';k.textContent='예스24';$('ln').append(k)}if(!b.blank&&HOME&&idOf(b.u))$('ln').prepend(toRecord(b));if(b.blank&&b.t&&HOME&&KEYS[tab])$('ln').append(...toBasket(b));word(b);seat(stay)}
-for(const[k,n]of T){const b=document.createElement('button');b.role='tab';b.dataset.t=k;b.id='tab-'+k;b.textContent=n;b.onclick=()=>{location.hash=k};$('tabs').append(b)}
+for(const[k,n,say]of T){const b=document.createElement('button');b.role='tab';b.dataset.t=k;b.id='tab-'+k;b.textContent=n;if(say)b.ariaLabel=b.title=say;b.onclick=()=>{location.hash=k};$('tabs').append(b)}
 const route=()=>{const h=location.hash.slice(1);tab=T.some(t=>t[0]===h)?h:'mine';draw()};
 addEventListener('hashchange',route);
 $('shelf').onclick=e=>{const b=e.target.closest('[data-i]');if(b)+b.dataset.i===cur?shut():pick(+b.dataset.i)};
@@ -251,7 +253,7 @@ let last='',busy=false,next=null,again=false;const asked=new Set();
 // 새로고침 버튼: 시리즈가 있는 출판사의 책 가운데 아직 칸이 없는 최근 책 열 권은 번호를 다시 찾아봐요
 const loose=l=>l.filter(b=>Object.keys(PSLOT).some(k=>PUB[k].includes(b.t))&&!Object.values(SLOT).some(([m])=>Object.values(m).includes(b.t))).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,10);
 const sync=async l=>{if(!l)return;if(busy){next=l;return}busy=true;try{const j=JSON.stringify(l);if(j===last&&!again)return;
-const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c,b.u,b.a,b.g,b.k)));for(const k in KEYS)PUB[k]=l.filter(b=>b.pub.replace(/\s/g,'').includes(KEYS[k])).map(b=>b.t);
+const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c,b.u,b.a,b.g,b.k,b.h)));for(const k in KEYS)PUB[k]=l.filter(b=>b.pub.replace(/\s/g,'').includes(KEYS[k])).map(b=>b.t);
 // 출판사와 제목이 시리즈 목록과 똑같으면 예스24를 기다리지 않고 바로 꽂아요
 for(const k in PSLOT)for(const t of PUB[k]){const slot=PSLOT[k];if(plain(t).length>1&&Object.values(SLOT[slot][1]).some(v=>plain(v)===plain(t)))place(t,{slot,n:0})}redraw()};
 last=j;known(l);use();const fresh=l.filter(b=>b.n&&!at(b.t,b.n)&&!asked.has(b.t+b.n)||!Y[b.t]&&!RAW.includes('\n'+b.t+'|')).slice(0,20);if(again)fresh.push(...loose(l).filter(b=>!fresh.includes(b)));fresh.forEach(b=>asked.add(b.t+b.n));if(fresh.length){await Promise.all(fresh.map(meet));use()}}catch{}finally{busy=false;if(!next)again=false;if(next){const n=next;next=null;sync(n)}}};

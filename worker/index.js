@@ -75,6 +75,7 @@ export function toBook(page, names, author = new Map(), genre = new Map()) {
     c: fileUrl(p['책표지']) ? 1 : 0,
     f: p['인생책']?.checkbox ? 1 : 0,
     k: state === '추천' ? 1 : 0,
+    ...(state === '구매한 책' && { h: 1 }),
     now: state === '읽는중' ? 1 : 0,
     u: page.url,
     s: start ? day(start) : '',
