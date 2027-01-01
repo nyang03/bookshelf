@@ -229,6 +229,7 @@ let H0=innerHeight;addEventListener('resize',()=>{if(innerHeight!==H0){H0=innerH
 // 노션의 지금 기록으로 바꿔요. 달라진 게 없으면 화면을 다시 그리지 않아요
 const KEYS={minumsa:'민음사',changbi:'창비',wisdom:'위즈덤하우스',munhak:'문학동네',moonji:'문학과지성',hyundai:'현대지성'};
 const redraw=()=>{const t=flat[cur]?.t,n=flat[cur]?.no,y=scrollY,pg=page;draw();if(pages>1&&pg<pages)show(pg);const i=!t&&!n?-1:flat.findIndex(b=>t?b.t===t:n&&b.no===n);if(i>=0)pick(i);scrollTo(0,y)};
+const POEM=new Set(['CB','MD','MJ']);
 // 시리즈 번호를 알면 그 칸에 꽂아요. 이미 다른 책이 있는 칸은 건드리지 않아요
 const SLOT={MIN:[MIN,MINU,'min'],CB:[CB,CBU,'cb'],MD:[MD,MDU,'md'],MJ:[MJ,MJU,'mj'],WP:[WP,WPU,'wp'],YJ:[YJ,YJU,'yj'],SY:[SY,SYU,'sy'],HD:[HD,HDU,'hd']},plain=s=>s.toLowerCase().replace(/\s\d+$/,'').replace(/[^\p{L}\p{N}]/gu,'');
 // 노션 번호 칸에 적은 값(force)은 자동으로 찾은 번호보다 먼저예요
@@ -244,18 +245,18 @@ const kind=x=>{if(!x)return;
 // 위픽과 오늘의 젊은 작가는 소개에 번호가 없어서 제목으로 칸을 찾아요
 if(x.s?.split('/').includes('위픽'))x.no={slot:'WP',n:0};if(x.s?.split('/').includes('오늘의 젊은 작가'))x.no={slot:'YJ',n:0};if(x.s?.split('/').includes('소설Y'))x.no={slot:'SY',n:0};return x.no},
 // 서버가 미리 찾아 둔 책등은 기다리지 않고 바로 꽂아요
-known=l=>{for(const b of l)if(b.y&&b.y.w!==undefined&&(!Y[b.t]||!Y[b.t][1]&&b.y.w)){Y[b.t]=[b.y.id,b.y.w,b.y.h||205,'#8b8680'];const no=kind(b.y);if(b.y.id)place(b.t,no)}};
+known=l=>{for(const b of l)if(b.y&&b.y.w!==undefined&&(!Y[b.t]||!Y[b.t][1]&&b.y.w)){Y[b.t]=[b.y.id,b.y.w,b.y.h||205,'#8b8680'];place(b.t,kind(b.y))}};
 const meet=async({t,n,pub})=>{try{const x=await(await fetch(`${LIVE}/find?t=${encodeURIComponent(t)}${again?'&now=1':''}`)).json();if(x.error)throw x.error;kind(x);
-if(n){const k=x.no?.slot||(x.id===0&&PSLOT[Object.keys(KEYS).find(k=>pub.includes(KEYS[k]))]);if(k)force(t,n,k)}if(Y[t]){if(x.no)place(t,x.no);return}if(!x.id){if(x.id===0)Y[t]=[0,0,205,'#8b8680'];return}
+if(n){const k=x.no?.slot||(x.id===0&&PSLOT[Object.keys(KEYS).find(k=>pub.includes(KEYS[k]))]);if(k)force(t,n,k)}if(Y[t]&&(Y[t][0]||!x.id)){if(x.no)place(t,x.no);return}if(!x.id){if(x.id===0)Y[t]=[0,0,205,'#8b8680'];return}
 place(t,x.no);let k=x.w;if(k===undefined){const im=new Image();await new Promise((z,no)=>{im.onload=z;im.onerror=no;im.src=src(x.id)});k=im.naturalHeight>=im.naturalWidth*2?Math.round(im.naturalWidth*400/im.naturalHeight):0}
 Y[t]=[x.id,k,x.h,'#8b8680']}catch{asked.delete(t+n);last=''}}; // 못 읽었으면 1분 뒤에 다시 찾아요
 let last='',busy=false,next=null,again=false;const asked=new Set();
 // 새로고침 버튼: 시리즈가 있는 출판사의 책 가운데 아직 칸이 없는 최근 책 열 권은 번호를 다시 찾아봐요
-const loose=l=>l.filter(b=>Object.keys(PSLOT).some(k=>PUB[k].includes(b.t))&&!Object.values(SLOT).some(([m])=>Object.values(m).includes(b.t))).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,10);
+const loose=l=>l.filter(b=>Y[b.t]?.[0]===0||Object.keys(PSLOT).some(k=>PUB[k].includes(b.t))&&!Object.values(SLOT).some(([m])=>Object.values(m).includes(b.t))).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,10);
 const sync=async l=>{if(!l)return;if(busy){next=l;return}busy=true;try{const j=JSON.stringify(l);if(j===last&&!again)return;
 const use=()=>{fill(l.map(b=>make(b.t,b.p,b.r,b.f,b.d,b.c,b.u,b.a,b.g,b.k,b.h)));for(const k in KEYS)PUB[k]=l.filter(b=>b.pub.replace(/\s/g,'').includes(KEYS[k])).map(b=>b.t);
 // 출판사와 제목이 시리즈 목록과 똑같으면 예스24를 기다리지 않고 바로 꽂아요
-for(const k in PSLOT)for(const t of PUB[k]){const slot=PSLOT[k];if(plain(t).length>1&&Object.values(SLOT[slot][1]).some(v=>plain(v)===plain(t)))place(t,{slot,n:0})}redraw()};
+for(const k in PSLOT)for(const t of PUB[k]){const slot=PSLOT[k];if((!POEM.has(slot)||!by.get(t)?.g.length||by.get(t).g.includes('시'))&&Object.values(SLOT[slot][1]).some(v=>plain(v)===plain(t)))place(t,{slot,n:0})}redraw()};
 last=j;known(l);use();const fresh=l.filter(b=>b.n&&!at(b.t,b.n)&&!asked.has(b.t+b.n)||!Y[b.t]&&!RAW.includes('\n'+b.t+'|')).slice(0,20);if(again)fresh.push(...loose(l).filter(b=>!fresh.includes(b)));fresh.forEach(b=>asked.add(b.t+b.n));if(fresh.length){await Promise.all(fresh.map(meet));use()}}catch{}finally{busy=false;if(!next)again=false;if(next){const n=next;next=null;sync(n)}}};
 records(sync);
 // 새로고침: 노션의 지금 기록과 한줄평을 다시 읽고, 새로 배포된 화면이 있으면 화면도 바꿔요
