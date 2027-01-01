@@ -19,7 +19,7 @@ const PUBLISHERS = '4382500c-25a5-81cc-a269-000bb3d1af31';
 const YEARS = '6c0446d2-b771-4bf2-bfb3-57218cc07047';
 const BASKET = '44daedb7-3c20-4252-b3e3-a7ba22afd595';
 const ORIGIN = 'https://nyang03.github.io';
-const READ = ['완독', '추천', '재독', '구매한 책']; // 구매한 책은 사서 다 읽은 책
+const READ = s => !!s && s !== '읽는중'; // 읽는중만 빼고 모두 다 읽은 책입니다 (완독, 추천, 재독, 구매한 책, 대여)
 const FRESH = 20e3; // 노션을 다시 읽기까지 기다리는 시간
 
 let cache = { at: 0, rows: null, wait: null };
@@ -66,7 +66,7 @@ export function toBook(page, names, author = new Map(), genre = new Map()) {
   const list = (k, m) => (page.properties[k]?.relation || []).map(x => m.get(x.id)).filter(Boolean);
   const p = page.properties, range = p['독서기간']?.date, state = p['책크리스트']?.select?.name;
   const start = range?.start || p['시작일자']?.date?.start;
-  const end = range?.end || (READ.includes(state) ? start : null);
+  const end = range?.end || (READ(state) ? start || page.created_time : null);
   return {
     t: text(p['도서명']),
     p: p['페이지']?.number || 0,
