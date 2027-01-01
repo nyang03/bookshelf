@@ -1,6 +1,6 @@
 // 노션 비밀 키를 공개하지 않고 책꽂이에 독서 기록을 보내 주는 서버
 //   GET /books        노션 도서DB의 책 목록 (?quick=1이면 노션을 기다리지 않고 저장해 둔 목록, ?now=1이면 지금 목록)
-//   GET /find?t=제목  목록에 있는 책의 예스24 정보 (상품 번호, 책 높이, 시리즈)
+//   GET /find?t=제목  목록에 있는 책의 예스24 정보 (상품 번호, 책 높이, 시리즈. &now=1이면 시리즈 번호를 못 찾았던 책을 다시 찾기)
 //   GET /sentences    책 페이지의 '문장 수집' 표에서 모은 모든 문장 (문장 서랍)
 //   GET /quotes       그중 분홍색으로 칠한 문장에서 무작위로 고른 것 (메인 카드)
 //   GET /page?id=&now=1    책 한 권의 정보와 한줄평, 모은 문장, 꼬리 물기 (책을 누르면 뜨는 창)
@@ -23,7 +23,7 @@ const READ = ['완독', '추천', '재독'];
 const FRESH = 20e3; // 노션을 다시 읽기까지 기다리는 시간
 
 let cache = { at: 0, rows: null, wait: null };
-const found = new Map();
+const found = new Map(), asked = new Map();
 let covers = new Map();
 let pages = [];
 let empty = [], filling = false, fillAfter = 0, fillStatus = 0;
@@ -308,9 +308,11 @@ export function number(item) {
   return { slot, n: hits.size === 1 ? [...hits][0] : 0 };
 }
 
-async function find(env, book) {
+async function find(env, book, again) {
   const key = `${book.t}|${book.pub}`;
-  if (found.has(key)) return found.get(key);
+  const old = found.get(key);
+  // 새로고침 버튼: 시리즈 번호를 못 찾았던 책만, 1분이 지났으면 다시 찾습니다
+  if (old && !(again && !old.no?.n && Date.now() - (asked.get(key) || 0) > 60e3)) return old;
   if (!env.YES24_KEY) throw new Error('YES24_KEY 없음');
   const url = new URL('https://apis.yes24.com/v1/goods/itemList');
   url.search = new URLSearchParams({ query: book.t.replace(/\(.*?\)/g, '').trim(), category: 'BOOK', pageSize: 30, detail: 'Y' });
@@ -322,8 +324,8 @@ async function find(env, book) {
   const [x] = (d.data?.items || []).filter(x => norm(x.title) === norm(book.t))
     .sort((a, b) => same(b) - same(a) || (b.salePoint || 0) - (a.salePoint || 0));
   const out = x ? { id: x.itemId, h: x.length >= 120 && x.length <= 320 ? x.length : 210, s: (x.series || []).map(s => s.seriesName).join('/'), no: number(x) } : { id: 0 };
-  if (found.size > 500) found.clear();
-  found.set(key, out);
+  if (found.size > 500) { found.clear(); asked.clear(); }
+  found.set(key, out); asked.set(key, Date.now());
   return out;
 }
 
@@ -670,7 +672,8 @@ export default {
       if (url.pathname === '/find') {
         // 노션에 적힌 책만 찾아 줍니다
         const book = (await books(env)).find(b => b.t === url.searchParams.get('t'));
-        return book ? send(await find(env, book), 200, 86400) : send({ error: '목록에 없는 책이에요' }, 404);
+        const now = url.searchParams.has('now');
+        return book ? send(await find(env, book, now), 200, now ? 0 : 86400) : send({ error: '목록에 없는 책이에요' }, 404);
       }
       if (url.pathname === '/cover') {
         await books(env);
