@@ -119,8 +119,41 @@ async function load(env) {
   // 표지가 빈 책. 적는 중인 책을 건드리지 않게 3분 넘게 안 고친 것만 고릅니다
   empty = books.filter(b => !b.properties['책표지']?.files?.length && Date.now() - Date.parse(b.last_edited_time) > 180e3)
     .map(b => ({ id: b.id, book: toBook(b, names) })).filter(x => x.book.t);
-  return books.map(b => toBook(b, names, author, genre)).filter(b => b.t);
+  const rows = books.map(b => toBook(b, names, author, genre));
+  recent = rows.filter((b, i) => b.t && books[i].created_time > '2026-12-30');
+  return rows.filter(b => b.t);
 }
+
+// books.js를 만든 뒤에 새로 적은 책은 서버가 책등을 미리 찾아 두고 책 목록에 같이 보냅니다.
+// 그래야 책꽂이를 열자마자 책등 사진이 보입니다. 하루가 지나면 예스24에서 다시 찾습니다
+const SPINES = 'spines-1';
+let recent = [], spines = null, learning = false;
+const learned = async env => spines ||= (await env.SENTENCES.get(SPINES, 'json').catch(() => null)) || {};
+const withSpines = async (env, rows) => { const m = await learned(env); return rows.map(b => m[b.u] ? { ...b, y: m[b.u].x } : b); };
+async function learn(env) {
+  if (learning) return;
+  learning = true;
+  try {
+    const m = await learned(env), now = Date.now();
+    // 예스24에 없거나 책등 사진이 없는 책은 곧 올라올 수 있으니 한 시간 뒤에 다시 봅니다
+    const todo = recent.filter(b => { const o = m[b.u]; return !o || o.t !== b.t || now - o.at > (o.x.w ? 864e5 : 36e5); }).slice(0, 5);
+    if (!todo.length) return;
+    const got = await Promise.all(todo.map(b => find(env, b, true).catch(e => console.error(e.message))));
+    const next = { ...(await env.SENTENCES.get(SPINES, 'json')) };
+    todo.forEach((b, i) => { if (got[i]?.w !== undefined) next[b.u] = { t: b.t, at: now, x: got[i] }; });
+    spines = next;
+    await env.SENTENCES.put(SPINES, JSON.stringify(next));
+  } catch (e) { console.error(e.message); } finally { learning = false; }
+}
+// 책등 사진의 폭(높이 400일 때). 사진이 없으면 넓은 안내 그림이 오므로 0, 못 읽으면 undefined
+export function widthOf(a) {
+  for (let i = 2; i + 9 < a.length && a[i] === 255;) {
+    const k = a[i + 1];
+    if (k >= 0xC0 && k <= 0xCF && ![0xC4, 0xC8, 0xCC].includes(k)) { const h = a[i + 5] << 8 | a[i + 6], w = a[i + 7] << 8 | a[i + 8]; return h >= w * 2 ? Math.round(w * 400 / h) : 0; }
+    i += 2 + (a[i + 2] << 8 | a[i + 3]);
+  }
+}
+const spineWidth = async id => { try { const r = await fetch(`https://image.yes24.com/goods/${id}/SIDE/L`); return r.ok ? widthOf(new Uint8Array(await r.arrayBuffer())) : undefined; } catch { return undefined; } };
 
 // 노션의 빈 책표지에 예스24 표지 주소를 넣습니다. 주소가 .jpg로 끝나야 노션 갤러리가 그림으로 봅니다. 이미 있는 표지는 바꾸지 않습니다
 async function fillCovers(env) {
@@ -323,7 +356,7 @@ async function find(env, book, again) {
   const same = x => pubs.some(p => norm(x.publisher).includes(p) || p.includes(norm(x.publisher)));
   const [x] = (d.data?.items || []).filter(x => norm(x.title) === norm(book.t))
     .sort((a, b) => same(b) - same(a) || (b.salePoint || 0) - (a.salePoint || 0));
-  const out = x ? { id: x.itemId, h: x.length >= 120 && x.length <= 320 ? x.length : 210, s: (x.series || []).map(s => s.seriesName).join('/'), no: number(x) } : { id: 0 };
+  const out = x ? { id: x.itemId, h: x.length >= 120 && x.length <= 320 ? x.length : 210, s: (x.series || []).map(s => s.seriesName).join('/'), no: number(x), w: await spineWidth(x.itemId) } : { id: 0, w: 0 };
   if (found.size > 500) { found.clear(); asked.clear(); }
   found.set(key, out); asked.set(key, Date.now());
   return out;
@@ -643,11 +676,12 @@ export default {
       }
       if (url.pathname === '/books') {
         const quick = url.searchParams.has('quick') && (cache.rows || await kept(env));
-        if (quick) return send(quick);
+        if (quick) return send(await withSpines(env, quick));
         // 새로고침 버튼(now=1)은 3초만 지나도 노션을 다시 읽습니다
         const rows = await books(env, ctx, url.searchParams.has('now') ? 3e3 : FRESH);
         if (empty.length) ctx.waitUntil(fillCovers(env));
-        return send(rows);
+        ctx.waitUntil(learn(env));
+        return send(await withSpines(env, rows));
       }
       if (url.pathname === '/page') {
         // 저장해 둔 것을 바로 보내고, now=1이면 노션에서 지금 내용을 읽어 보냅니다
@@ -671,8 +705,8 @@ export default {
       }
       if (url.pathname === '/find') {
         // 노션에 적힌 책만 찾아 줍니다
-        const book = (await books(env)).find(b => b.t === url.searchParams.get('t'));
-        const now = url.searchParams.has('now');
+        const now = url.searchParams.has('now'), t = url.searchParams.get('t'), is = b => b.t === t;
+        const book = ((cache.rows || await kept(env) || []).find(is)) || (await books(env)).find(is);
         return book ? send(await find(env, book, now), 200, now ? 0 : 86400) : send({ error: '목록에 없는 책이에요' }, 404);
       }
       if (url.pathname === '/cover') {
