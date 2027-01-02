@@ -33,7 +33,7 @@ button,input{font:inherit;color:inherit}
 .row .cb i{position:absolute;left:0;width:20px;display:flex;align-items:center;justify-content:center;font:800 9.5px/1 "Nanum Myeongjo","Gowun Batang",serif;writing-mode:vertical-rl;white-space:nowrap}.row .cb .t{bottom:227px}.row .cb .s{top:183px;font:600 5px/1 "Gothic A1",sans-serif;color:#fff}.row .cb .n{top:207px;writing-mode:horizontal-tb;font-weight:800;font-size:7px;color:#fff}.row .cb .a{top:237px}.row .cb .p{top:373px;writing-mode:horizontal-tb;font:800 6px/1 "Gothic A1",sans-serif}
 .row .mk{background-size:auto 100%;background-position:left center}
 /* 표지 왼쪽 16~18% 자리만 책등 너비로 늘려요 */
-.row .mj{background-size:4500% 100%;background-position:16.6% 0}.row .mj{position:relative}.row .mj span{position:absolute;left:50%;top:50%;translate:-50% -50%;max-height:none;overflow:visible;font-size:20px;font-weight:500;color:#1c1a19}
+.row .mj{background-size:4500% 100%;background-position:16.6% 0}.row .mj{position:relative}.row .thin::after{content:'';position:absolute;inset:0 -4px}.row .mj span{position:absolute;left:50%;top:50%;translate:-50% -50%;max-height:none;overflow:visible;font-size:20px;font-weight:500;color:#1c1a19}
 #shelf .low{margin-bottom:6px}#shelf.mine h2{margin:14px 0 6px}
 .row .half{opacity:.4}
 /* 인생책과 추천하는 책은 책 위에 형광펜으로 찍은 듯 번진 점을 찍어요 */
@@ -96,7 +96,9 @@ let tab='mine',life=false,q='',flat=[],cur=-1;
 let R=150;
 // 창비시선인데 책등 사진이 없는 책은 그 시리즈의 책등처럼 그려요 (표지 가운데 네모의 색, 제목, 번호, 시인)
 const poet=b=>!b.blank&&!b.v[1]&&b.v[0]&&Object.keys(CB).find(n=>CB[n]===b.t);
-const ht=b=>b.blank?R*.93:R*Math.min(1,Math.max(.74,b.v[2]/225)),mj=b=>tab==='moonji'&&b.no&&!b.blank&&cover(b),w=b=>Math.max(mj(b)?R*.09:b.blank&&R<104?3:4,Math.round((b.blank?Math.min(ht(b),97):ht(b))/400*(b.blank?b.w:b.v[1]||(poet(b)?15:0)||13+Math.min(b.p||200,900)/18)*10)/10);
+const ht=b=>b.blank?R*.93:R*Math.min(1,Math.max(.74,b.v[2]/225)),mj=b=>tab==='moonji'&&b.no&&!b.blank&&cover(b),wide=b=>Math.max(mj(b)?R*.09:b.blank&&R<104?3:4,Math.round((b.blank?Math.min(ht(b),97):ht(b))/400*(b.blank?b.w:b.v[1]||(poet(b)?15:0)||13+Math.min(b.p||200,900)/18)*10)/10),
+// 휴대폰의 문학과지성 시인선은 권수가 많아 두께를 절반으로 줄여요. 글씨는 두께를 따라 작아져요
+thin=b=>tab==='moonji'&&innerWidth<500&&(b.blank||b.no),w=b=>thin(b)?Math.round(wide(b)*5)/10:wide(b);
 const fg=c=>{const n=parseInt(c.slice(1),16);return(n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>150?'#222':'#fff'};
 // 표지 바탕색이 어두우면 흰 글씨, 밝으면 검은 글씨. 색을 못 읽으면 검은 글씨로 둬요
 const inks=new Map(),ink=u=>{if(!inks.has(u))inks.set(u,new Promise(ok=>{const i=new Image();i.crossOrigin='anonymous';i.onerror=()=>ok('#1c1a19');i.onload=()=>{try{const x=Object.assign(document.createElement('canvas'),{width:1,height:1}).getContext('2d');x.drawImage(i,i.width*.17,i.height*.5,4,4,0,0,1,1);const[r,g,b]=x.getImageData(0,0,1,1).data;ok(r*.3+g*.59+b*.11>75?'#1c1a19':'#fff')}catch{ok('#1c1a19')}};i.src=u}));return inks.get(u)};
@@ -106,7 +108,7 @@ const size=Math.min(10.5,160/[...b.t].length);for(const[c,t]of[['t',b.t],['s','�
 e.append(l);const paint=c=>{e.style.setProperty('--c',c);l.style.color=fg(c)==='#fff'?'#fff':'#1c1a19'};paint(b.v[3]);if(b.v[3]==='#8b8680')tint(cover(b)).then(c=>c&&paint(c))}
 function spine(b){const e=document.createElement('button');e.style.width=w(b)+'px';e.style.height=ht(b)+'px';if(!b.blank){e.className=b.read?'bk':'bk half';e.style.setProperty('--c',b.v[3]);if(mj(b)){
 // 문학과지성 시인선은 책등이 희어서, 표지에서 바탕색과 테두리 색이 보이는 세로 띠를 입히고 바탕색 위에 제목을 얹어요
-e.classList.add('mj');e.style.backgroundImage=`url("${cover(b)}")`;const l=document.createElement('span');l.textContent=b.t;
+e.classList.add('mj');if(thin(b))e.classList.add('thin');e.style.backgroundImage=`url("${cover(b)}")`;const l=document.createElement('span');l.textContent=b.t;
 // 아주 작은 글씨는 글자 사이가 고르지 않아서, 20px로 쓴 뒤 테두리 안쪽에 들어가게 줄여요
 const fit=n=>{l.style.scale=Math.min(w0*.034,h0*.72/n)},w0=w(b),h0=ht(b);fit([...b.t].reduce((n,c)=>n+(/[가-힣]/.test(c)?20:8),0));e.append(l);
 Promise.all([ink(cover(b)),document.fonts.ready]).then(([c])=>{l.style.color=c;if(l.offsetHeight)fit(l.offsetHeight)})}else if(poet(b))verse(e,b,poet(b));else if(b.v[1])e.style.backgroundImage=`url(${src(b.v[0])})`;else{const u=cover(b);if(u){e.classList.add('mk');e.style.backgroundImage=`linear-gradient(${b.v[3]}b3,${b.v[3]}b3),url("${u}")`}{const l=document.createElement('span');l.textContent=b.t;l.style.color=fg(b.v[3]);l.style.fontSize=Math.max(4.5,Math.min(10,w(b)*.62,ht(b)*.78/b.t.length))+'px';e.append(l)}}}if(b.life||b.pick)e.classList.add('lf');if(b.pick&&!b.life)e.classList.add('rc');e.dataset.i=flat.length;e.setAttribute('aria-label',(b.no?b.no+'번 ':'')+(b.t||'빈칸')+(b.life?', 인생책':'')+(b.pick?', 추천':''));flat.push(b);return e}
