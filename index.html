@@ -93,12 +93,13 @@ fill(RAW.trim().split('\n').map(l=>make(...l.split('|').slice(0,5))));
 const slots=(n,m={},u={},yy={})=>Array.from({length:n},(_,i)=>by.has(m[i+1])?{...by.get(m[i+1]),no:i+1,...(yy[i+1]&&{v:yy[i+1]})}:{no:i+1,t:u[i+1]||'',blank:1,w:18+hash('w'+i*7)%14});
 const T=[['mine','내가 읽은 책'],['minumsa','민음사'],['changbi','창비'],['wisdom','위즈덤하우스'],['munhak','문학동네'],['moonji','문학과지성'],['hyundai','현대지성'],['author','작가별'],['genre','분야별'],['home','🏠','내 집 서재']];
 let tab='mine',life=false,q='',flat=[],cur=-1;
-let R=150;
+let R=150,JT=0;
 // 창비시선인데 책등 사진이 없는 책은 그 시리즈의 책등처럼 그려요 (표지 가운데 네모의 색, 제목, 번호, 시인)
 const poet=b=>!b.blank&&!b.v[1]&&b.v[0]&&Object.keys(CB).find(n=>CB[n]===b.t);
 const ht=b=>b.blank?R*.93:R*Math.min(1,Math.max(.74,b.v[2]/225)),mj=b=>tab==='moonji'&&b.no&&!b.blank&&cover(b),wide=b=>Math.max(mj(b)?R*.09:b.blank&&R<104?3:4,Math.round((b.blank?Math.min(ht(b),97):ht(b))/400*(b.blank?b.w:b.v[1]||(poet(b)?15:0)||13+Math.min(b.p||200,900)/18)*10)/10),
-// 휴대폰의 문학과지성 시인선은 권수가 많아 두께를 절반으로 줄여요. 글씨는 두께를 따라 작아져요
-thin=b=>tab==='moonji'&&innerWidth<500&&(b.blank||b.no),w=b=>thin(b)?Math.round(wide(b)*5)/10:wide(b);
+// 문학과지성 시인선은 권수가 많아 두께를 휴대폰에서는 절반, 더 넓은 화면에서는 2/3로 줄여요. 글씨는 두께를 따라 작아져요
+// JT는 넓은 화면에서 두께를 재는 기준 높이예요. 얇아져서 남는 자리만큼 책을 키워도 두께는 그대로 둬요
+thin=b=>tab==='moonji'&&(b.blank||b.no),w=b=>{if(!thin(b))return wide(b);if(innerWidth<500)return Math.round(wide(b)*5)/10;if(!JT)return wide(b);const r=R;R=JT;const n=wide(b);R=r;return Math.round(n*20/3)/10};
 const fg=c=>{const n=parseInt(c.slice(1),16);return(n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>150?'#222':'#fff'};
 // 표지 바탕색이 어두우면 흰 글씨, 밝으면 검은 글씨. 색을 못 읽으면 검은 글씨로 둬요
 const inks=new Map(),ink=u=>{if(!inks.has(u))inks.set(u,new Promise(ok=>{const i=new Image();i.crossOrigin='anonymous';i.onerror=()=>ok('#1c1a19');i.onload=()=>{try{const x=Object.assign(document.createElement('canvas'),{width:1,height:1}).getContext('2d');x.drawImage(i,i.width*.17,i.height*.5,4,4,0,0,1,1);const[r,g,b]=x.getImageData(0,0,1,1).data;ok(r*.3+g*.59+b*.11>75?'#1c1a19':'#fff')}catch{ok('#1c1a19')}};i.src=u}));return inks.get(u)};
@@ -152,7 +153,7 @@ if(tab==='changbi'){for(CR=104;CR>=80;CR-=2)if(whole())return;CR=104}
 // 문학과지성 시인선은 권수가 많아서, 110부터 줄여 가며 한 장에 다 보이는 가장 큰 높이를 골라요. 컴퓨터도 같아요.
 // 휴대폰에서는 110 그대로 여러 장으로 나누고, 읽은 책이 있는 장부터 보여줘요
 if(tab==='moonji'&&innerWidth<500){JR=110;if(!paint()&&flat.length){split();const r=rows().find(r=>r.querySelector('.bk'));if(r)show(r.pg)}return}
-if(tab==='moonji'){for(JR=110;JR>=32;JR-=4)if(paint()){while(JR<110){JR++;if(!paint()){JR--;paint();break}}return}JR=110}
+if(tab==='moonji'){const most=()=>{for(JR=110;JR>=32;JR-=4)if(paint()){while(JR<110){JR++;if(!paint()){JR--;paint();break}}return true}};JT=0;if(most()){JT=JR;most();return}JR=110}
 for(MR of tab==='author'?[112]:[150,140,130,120,110])if((ok=paint())||!FIT.has(tab))break;
 if(ok||!flat.length)return;
 // 한 해나 한 분야의 책은 한 장에 모이게, 필요하면 책을 조금 더 줄여요
